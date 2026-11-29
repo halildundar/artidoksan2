@@ -23,7 +23,8 @@ import { izinGerekli } from './izinler.js';
 import { gorunurlukFiltresi, kayitKorumasiMw, olusturanAlani, danismanAlani } from './gorunurluk.js';
 import path from 'node:path';
 import tescilRouter from './tescil.js';
-import yazdirRouter, { sablonDoldur, convertDocxToPdf, sablonVerisi, tarihStr, anahtarlariSil, TEMPLATES_DIR } from './yazdir.js';
+import yazdirRouter, { sablonDoldur, convertDocxToPdf, sablonVerisi, tarihStr, anahtarlariSil, TEMPLATES_DIR, zipeResimEkle } from './yazdir.js';
+import { imageSize } from 'image-size';
 import smmFirmalariRouter, { SmmFirmasi } from './smmFirmalari.js';
 import multer from 'multer';
 import archiver from 'archiver';
@@ -634,22 +635,56 @@ app.put('/api/firmalar/:id', async (req, res) => {
 // Şablon (tescil-temp1/22) firma + SMM bilgileriyle doldurulur, SMM firmasının
 // imza-kaşesi (PNG) imza bloğundaki PROJE FİRMASI alanına basılır, PDF üretilip
 // firmanın smmSozlesme yuvasına kaydedilir. Eski sözleşme dosyası R2'den silinir.
-function smmImzaYamasi(xml) {
-  // İmza bloğu: belge sonundaki tabloda {smm_firma_unvan} geçen SON paragraf
-  // (ilk geçiş 1.TARAFLAR bölümünde). Etiket Word'de run'lara bölünebildiğinden
-  // paragrafın düz metnine bakılır; altına {%smm_imza_kase} paragrafı eklenir.
-  let sonSon = -1, sonPpr = '';
-  for (const m of xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
-    const duz = m[0].replace(/<[^>]+>/g, '');
-    if (!duz.includes('{smm_firma_unvan}')) continue;
-    sonSon = m.index + m[0].length;
-    sonPpr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(m[0])?.[0] ?? '';
+// Kaşe görselleri İMZA TABLOSUNDA YER KAPLAMADAN basılır: hedef paragrafa kayan
+// (wrapNone, metin arkasında) çapalı görsel eklenir. Sözleşme tek sayfada kalır,
+// kaşe gerekirse üstteki yazıyla çakışır (kullanıcı kararı). Konum hücreye göre
+// sütun/paragraf görelidir — canlı LibreOffice 7.4'te sayfa göreli kutular kayar.
+function kayanKaseXml(rId, wPx, hPx, docPrId) {
+  const cx = Math.round(wPx * 9525);
+  const cy = Math.round(hPx * 9525);
+  return (
+    '<w:r><w:drawing>'
+    + `<wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="${251658240 + docPrId}" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">`
+    + '<wp:simplePos x="0" y="0"/>'
+    + '<wp:positionH relativeFrom="column"><wp:posOffset>150000</wp:posOffset></wp:positionH>'
+    // Kaşe ünvan satırının biraz ALTINDA durur (kullanıcı ayarı): üst kenarı ünvan
+    // paragrafının ~0,5 cm altından başlar, gövdesi boş imza alanına uzanır
+    + '<wp:positionV relativeFrom="paragraph"><wp:posOffset>200000</wp:posOffset></wp:positionV>'
+    + `<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/>`
+    + `<wp:docPr id="${docPrId}" name="Kase${docPrId}"/>`
+    + '<wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr>'
+    + '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+    + '<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">'
+    + `<pic:nvPicPr><pic:cNvPr id="${docPrId}" name="kase"/><pic:cNvPicPr/></pic:nvPicPr>`
+    + `<pic:blipFill><a:blip r:embed="${rId}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>`
+    + `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>`
+    + '</pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>'
+  );
+}
+
+// İmza tablosundaki hücre paragrafları yalnız etiketten oluşur (TARAFLAR'daki
+// geçişler "PROJE FİRMASI: {smm_firma_unvan}" gibi öneklidir): düz metni tam
+// eşleşen SON paragraf bulunur, kapanışından önce kayan kaşe run'ı eklenir
+const KASE_KUTU_PX = [160, 80];
+async function kaseleriBas(zip, xml, kaseler) {
+  let sayac = 7000;
+  for (const { hedef, anahtar } of kaseler) {
+    const buffer = await getObjectBuffer(anahtar);
+    const { width, height } = imageSize(buffer);
+    const oran = Math.min(KASE_KUTU_PX[0] / width, KASE_KUTU_PX[1] / height);
+    let sonSon = -1;
+    for (const m of xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
+      const duz = m[0].replace(/<[^>]+>/g, '').trim();
+      if (duz === hedef) sonSon = m.index + m[0].length;
+    }
+    if (sonSon === -1) continue;
+    sayac += 1;
+    const rId = zipeResimEkle(zip, 'word/document.xml', buffer, sayac);
+    const run = kayanKaseXml(rId, Math.round(width * oran), Math.round(height * oran), 9000 + sayac);
+    const ic = sonSon - '</w:p>'.length;
+    xml = xml.slice(0, ic) + run + xml.slice(ic);
   }
-  if (sonSon === -1) return xml;
-  xml = `${xml.slice(0, sonSon)}<w:p>${sonPpr}<w:r><w:t>{%smm_imza_kase}</w:t></w:r></w:p>${xml.slice(sonSon)}`;
-  // 1. sayfa doludur; sözleşme metni de "2 sayfadır" der — imza tablosu (kaşeyle
-  // birlikte) 2. sayfada başlatılır, kaşe sayfa sonuna sıkışıp tek başına taşmaz
-  return xml.replace('<w:tbl>', '<w:p><w:r><w:br w:type="page"/></w:r></w:p><w:tbl>');
+  return xml;
 }
 
 app.post('/api/firmalar/:id/smm-sozlesme-olustur', async (req, res) => {
@@ -659,21 +694,25 @@ app.post('/api/firmalar/:id/smm-sozlesme-olustur', async (req, res) => {
     if (!firma.smmUnvan && !firma.smmKisaAd) {
       return res.status(400).json({ message: 'Önce SMM Bilgileri bölümünden bir SMM firması seçin.' });
     }
-    // İmza-kaşe: firmadaki kopya, yoksa havuzdaki güncel SMM kaydı (bulunursa firmaya da kopyalanır)
+    // İmza-kaşe: firmadaki kopya, yoksa havuzdaki güncel SMM kaydı (bulunursa firmaya da
+    // kopyalanır). Kaşe yüklü değilse sözleşme kaşesiz üretilir (imza alanı boş kalır).
     let imzaKase = firma.smmImzaKase ?? null;
     if (!imzaKase?.dosyaAnahtari && firma.smmFirmaId) {
       imzaKase = (await SmmFirmasi.findById(firma.smmFirmaId).select('imzaKase').lean())?.imzaKase ?? null;
       if (imzaKase?.dosyaAnahtari) firma.smmImzaKase = imzaKase;
     }
-    if (!imzaKase?.dosyaAnahtari) {
-      return res.status(400).json({ message: "SMM firmasının imza-kaşesi yüklü değil — Ayarlar > SMM Firmaları'ndan PNG yükleyin." });
-    }
     const yol = path.join(TEMPLATES_DIR, 'tescil-temp1', '22 - Proje Hizmet Sözleşmesi.docx');
     // Tescildeki şablonla aynı etiketler; sözleşme tarihi bugün
     const t = await sablonVerisi({ tescil: { ceBelgeIdleri: [], uretilenBelgeler: [] }, firma, asansor: null });
     const veri = { ...t, pro_hizmet_soz_tarih: tarihStr(new Date()) };
-    const belgeler = { ...(firma.belgeler?.toObject?.() ?? firma.belgeler ?? {}), smmImzaKase: imzaKase };
-    const docx = await sablonDoldur(yol, veri, { belgeler }, { xmlYama: smmImzaYamasi });
+    // Kaşeler: HİZMET ALAN altına firmanın kendi kaşesi, PROJE FİRMASI altına SMM kaşesi
+    // (yüklü olmayan atlanır — sözleşme kaşesiz de üretilir)
+    const kaseler = [];
+    if (firma.belgeler?.imzaKase?.dosyaAnahtari) kaseler.push({ hedef: '{unvan}', anahtar: firma.belgeler.imzaKase.dosyaAnahtari });
+    if (imzaKase?.dosyaAnahtari) kaseler.push({ hedef: '{smm_firma_unvan}', anahtar: imzaKase.dosyaAnahtari });
+    const docx = await sablonDoldur(yol, veri, null, kaseler.length
+      ? { zipYama: (zip, xml) => kaseleriBas(zip, xml, kaseler) }
+      : {});
     const pdf = await convertDocxToPdf(docx);
     const dosyaAdi = `Proje Hizmet Sözleşmesi - ${firma.ad}.pdf`;
     const key = buildObjectKey('firmalar', dosyaAdi);

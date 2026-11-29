@@ -273,6 +273,9 @@ export const DENETIM_G_KALEMLERI = [
   { no: '14', kod: 'module-b-certificate', ad: 'TYPE APPROVAL CERTIFICATE MODULE B', tip: 'sablon', klasor: TUV, dosya: 'TYPE APPROVAL CERTIFICATE xxxxx MODULE B.docx', kosul: ({ denetim }) => ceModulKodu(denetim.modul) === 'B', secim: 'makineTipi' },
   // Modül E: ürün kalite güvencesine dayalı tip uygunluk sertifikası; asansör tipi seçimi + Modül B belge numaraları
   { no: '14', kod: 'module-e-certificate', ad: 'MODULE E CERTIFICATE', tip: 'sablon', klasor: TUV, dosya: 'MODULE E XXXXX CERTIFICATE.docx', kosul: ({ denetim }) => ceModulKodu(denetim.modul) === 'E', secim: 'makineTipi' },
+  // Modül E: dayanak Modul B tip inceleme belgeleri — denetimde seçilen CE belgelerinden
+  // B modüllüler listelenir ve Tümünü İndir ZIP'ine girer (seçim yoksa firmadaki tüm B belgeleri)
+  { no: '14.1', kod: 'modul-b-belgeleri', ad: 'Modul B Belgeleri', tip: 'dosya', opsiyonel: true, kosul: ({ denetim }) => ceModulKodu(denetim.modul) === 'E' },
   { no: '20.1', kod: 'risk-analysis-dip', ad: 'Risk Analiz Formu - Kuyu Dibi', tip: 'sablon', klasor: CE, dosya: '20.Risk Analiz Formu.docx', riskGrup: 'dip', kosul: ({ asansor }) => riskDurumu(asansor).dip },
   { no: '20.2', kod: 'risk-analysis-ust', ad: 'Risk Analiz Formu - Kuyu Üstü', tip: 'sablon', klasor: CE, dosya: '20.Risk Analiz Formu.docx', riskGrup: 'ust', kosul: ({ asansor }) => riskDurumu(asansor).ust },
   { no: '20.3', kod: 'risk-analysis-makine', ad: 'Risk Analiz Formu - Makine Dairesi', tip: 'sablon', klasor: CE, dosya: '20.Risk Analiz Formu.docx', riskGrup: 'makine', kosul: ({ asansor }) => riskDurumu(asansor).makine },
@@ -1094,6 +1097,14 @@ function dosyaKalemi(kalem, { denetim, firma, asansor }) {
     case 'engineers-competency':
       return ['smmMakMuhSmmBelgesi', 'smmMakMuhImzaSirkusu', 'smmElkMuhSmmBelgesi', 'smmElkMuhImzaSirkusu', 'smmBuroTescilBelgesi']
         .flatMap((alan) => tekil(firma?.[alan] || asansor?.[alan]));
+    // 14.1 (Modül E): denetimde seçilen Modul B CE belgeleri; seçim yoksa (ya da
+    // seçimde hiç B yoksa) firmadaki tüm B belgeleri (E beyanı B tip incelemesine dayanır)
+    case 'modul-b-belgeleri': {
+      const secili = (denetim.ceBelgeIdleri ?? []).map(String);
+      const bler = (firma?.ceBelgeleri ?? []).filter((ce) => ceModulKodu(ce.modul) === 'B');
+      const secilenler = secili.length ? bler.filter((ce) => ce._id && secili.includes(String(ce._id))) : bler;
+      return (secilenler.length ? secilenler : bler).map((ce) => ce.dosya).filter(Boolean);
+    }
     default: return [];
   }
 }

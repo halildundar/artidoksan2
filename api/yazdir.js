@@ -435,9 +435,6 @@ const GORSEL_TAG_KAYNAKLARI = {
   denetci_imza: 'denetciImza',
   denci_imza_kase: 'denetciImza', // 3.CHECKLIST şablonundaki yazım
   denetci_imza_kase: 'denetciImza',
-  // SMM Proje Hizmet Sözleşmesi: SMM firmasının imza-kaşesi (server.js sözleşme
-  // oluşturma ucu firma.belgeler'e ekleyip etiketi şablona yamalar)
-  smm_imza_kase: 'smmImzaKase',
 };
 
 function createImageModule(gorselKutuBoyutlari = {}, kutuListeleri = {}) {
@@ -505,7 +502,7 @@ function inlineResimXml(rId, wPx, hPx, docPrId) {
 }
 
 // Parçanın rels dosyasına görsel ilişkisi + medya dosyası ekler, rId döner
-function zipeResimEkle(zip, parca, buffer, sayac) {
+export function zipeResimEkle(zip, parca, buffer, sayac) {
   const medyaAdi = `media/yazdir_gorsel_${sayac}.png`;
   zip.file(`word/${medyaAdi}`, buffer);
 
@@ -685,6 +682,8 @@ export async function sablonDoldur(sablonYolu, veri, firma, secenek = {}) {
     if (secenek.xmlYama) xml = secenek.xmlYama(xml);
     if (secenek.checkboxTagleri) xml = checkboxlariIsaretle(xml, secenek.checkboxTagleri);
     xml = await cokluGorselleriYerlestir(zip, xml, secenek.cokluGorseller);
+    // Zip erişimi gereken yamalar (ör. SMM sözleşmesine kayan kaşe görselleri — server.js)
+    if (secenek.zipYama) xml = await secenek.zipYama(zip, xml);
     zip.file('word/document.xml', checkboxFontunuSabitle(xml));
   }
   const parcalar = Object.keys(zip.files).filter((n) => GORSEL_PARCA_DESENI.test(n));
