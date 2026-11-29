@@ -6,7 +6,7 @@ import { IonPage, IonContent, IonHeader, onIonViewWillEnter } from '@ionic/vue';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
-  getFirmalar, updateFirma, deleteFirma,
+  getFirmalar, updateFirma, deleteFirma, smmSozlesmeOlustur,
   type Firma, type YeniFirma, type BelgeSlotAnahtar, type KurumEvrakAnahtar,
   type CeBelgesi, type FirmaPersonel, type Muhendis,
 } from '@/services/firmaService';
@@ -242,6 +242,7 @@ function smmFirmaSec(s: SmmFirmasi) {
     smmUnvan: s.unvan,
     smmAdres: s.adres,
     smmBuroTescilBelgesi: s.buroTescilBelgesi ?? null,
+    smmImzaKase: s.imzaKase ?? null,
     smmMakMuhAdSoyad: s.makMuhAdSoyad,
     smmMakMuhOdaSicilNo: s.makMuhOdaSicilNo,
     smmMakMuhTelefon: s.makMuhTelefon,
@@ -253,6 +254,26 @@ function smmFirmaSec(s: SmmFirmasi) {
     smmElkMuhSmmBelgesi: s.elkMuhSmmBelgesi ?? null,
     smmElkMuhImzaSirkusu: s.elkMuhImzaSirkusu ?? null,
   });
+}
+
+// Sözleşme Oluştur: sunucu şablonu doldurup SMM imza-kaşesiyle PDF üretir,
+// firmanın smmSozlesme yuvasına kaydeder (güncel firma kaydı döner)
+const sozlesmeOlusturuluyor = ref(false);
+async function sozlesmeOlustur() {
+  const f = secili.value;
+  if (!f || sozlesmeOlusturuluyor.value) return;
+  sozlesmeOlusturuluyor.value = true;
+  hata.value = '';
+  try {
+    const guncel = await smmSozlesmeOlustur(f._id);
+    secili.value = guncel;
+    const i = firmalar.value.findIndex((x) => x._id === guncel._id);
+    if (i >= 0) firmalar.value[i] = guncel;
+  } catch (e) {
+    hata.value = e instanceof Error ? e.message : 'Sözleşme oluşturulamadı';
+  } finally {
+    sozlesmeOlusturuluyor.value = false;
+  }
 }
 
 // Mühendis bölümleri tek şablondan çizilir
@@ -1500,7 +1521,7 @@ onIonViewWillEnter(yukle);
                   </table>
                 </div>
 
-              <!-- SMM sözleşmesi (PDF veya resim) -->
+              <!-- SMM sözleşmesi (PDF veya resim) — yüklenebilir ya da şablondan oluşturulur -->
               <p class="border-t border-white/5 pt-3 text-xs font-semibold text-ink">Sözleşme</p>
               <div class="flex items-center gap-1.5">
                 <label
@@ -1509,6 +1530,11 @@ onIonViewWillEnter(yukle);
                     @change="belgeDosyaSec('smmSozlesme', $event)" />
                   {{ belgeDosyaYukleniyor.smmSozlesme ? 'Yükleniyor…' : secili.smmSozlesme ? 'Değiştir' : '+ Sözleşme Yükle' }}
                 </label>
+                <button v-if="secili.smmFirmaId || secili.smmKisaAd" type="button" @click="sozlesmeOlustur"
+                  :disabled="sozlesmeOlusturuluyor"
+                  class="shrink-0 bg-[#2b5c3d] px-2.5 py-1.5 text-[11px] font-semibold text-ink ring-1 ring-white/10 active:bg-[#346e4a] disabled:opacity-60">
+                  {{ sozlesmeOlusturuluyor ? 'Oluşturuluyor…' : 'Sözleşme Oluştur' }}
+                </button>
                 <span class="min-w-0 flex-1 truncate text-xs"
                   :class="secili.smmSozlesme ? 'text-ink' : 'text-ink-muted/60'">
                   {{ secili.smmSozlesme?.dosyaAdi ?? 'Sözleşme yüklenmedi' }}

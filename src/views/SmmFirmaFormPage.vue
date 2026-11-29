@@ -20,13 +20,13 @@ const baslik = computed(() => (duzenlenenId.value ? 'SMM Firmasını Düzenle' :
 const YILLAR = Array.from({ length: 9 }, (_, i) => 2024 + i); // 2024-2032
 
 type BelgeAnahtari =
-  | 'buroTescilBelgesi'
+  | 'buroTescilBelgesi' | 'imzaKase'
   | 'makMuhSmmBelgesi' | 'makMuhImzaSirkusu'
   | 'elkMuhSmmBelgesi' | 'elkMuhImzaSirkusu';
 
 const form = ref<Required<Omit<YeniSmmFirmasi, '_id'>>>({
   yil: null, kisaAd: '', unvan: '', adres: '',
-  buroTescilBelgesi: null,
+  buroTescilBelgesi: null, imzaKase: null,
   makMuhAdSoyad: '', makMuhOdaSicilNo: '', makMuhTelefon: '',
   makMuhSmmBelgesi: null, makMuhImzaSirkusu: null,
   elkMuhAdSoyad: '', elkMuhOdaSicilNo: '', elkMuhTelefon: '',
@@ -49,6 +49,7 @@ onMounted(async () => {
     form.value = {
       yil: f.yil, kisaAd: f.kisaAd, unvan: f.unvan, adres: f.adres,
       buroTescilBelgesi: f.buroTescilBelgesi ?? null,
+      imzaKase: f.imzaKase ?? null,
       makMuhAdSoyad: f.makMuhAdSoyad, makMuhOdaSicilNo: f.makMuhOdaSicilNo,
       makMuhTelefon: f.makMuhTelefon,
       makMuhSmmBelgesi: f.makMuhSmmBelgesi ?? null,
@@ -226,6 +227,37 @@ async function kaydet() {
               </button>
               <button v-if="form.buroTescilBelgesi" type="button" @click="form.buroTescilBelgesi = null"
                 aria-label="Belgeyi kaldır"
+                class="grid h-6.5 w-7 shrink-0 place-items-center bg-surface-900 text-red-300/80 ring-1 ring-red-500/20">
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <!-- İmza-kaşe (PNG): oluşturulan Proje Hizmet Sözleşmesi'nin imza alanına basılır -->
+          <div class="block space-y-0.5">
+            <span class="text-xs font-medium text-ink-muted">İmza-Kaşe (PNG)</span>
+            <div class="flex items-center gap-1.5">
+              <label
+                class="shrink-0 cursor-pointer border border-dashed border-white/20 px-2.5 py-1.5 text-[11px] font-semibold text-ink-muted active:border-white/40 active:text-ink">
+                <input type="file" accept="image/png" class="hidden"
+                  @change="belgeSec('imzaKase', $event)" />
+                {{ belgeYukleniyor.imzaKase ? 'Yükleniyor…' : form.imzaKase ? 'Değiştir' : '+ PNG Yükle' }}
+              </label>
+              <span class="min-w-0 flex-1 truncate text-xs"
+                :class="form.imzaKase ? 'text-ink' : 'text-ink-muted/60'">
+                {{ form.imzaKase?.dosyaAdi ?? 'İmza-kaşe yüklenmedi' }}
+              </span>
+              <button v-if="form.imzaKase" type="button" @click="dosyaAc(form.imzaKase)"
+                aria-label="İmza-kaşeyi görüntüle"
+                class="grid h-6.5 w-8 shrink-0 place-items-center bg-[#2b5c3d] text-ink ring-1 ring-white/10 active:bg-[#346e4a]">
+                <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 8.24 7.26 5 12 5s8.58 3.24 9.94 6.65a1 1 0 0 1 0 .7C20.58 15.76 16.74 19 12 19s-8.58-3.24-9.94-6.65" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+              <button v-if="form.imzaKase" type="button" @click="form.imzaKase = null"
+                aria-label="İmza-kaşeyi kaldır"
                 class="grid h-6.5 w-7 shrink-0 place-items-center bg-surface-900 text-red-300/80 ring-1 ring-red-500/20">
                 ✕
               </button>

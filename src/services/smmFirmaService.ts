@@ -10,6 +10,8 @@ export interface SmmFirmasi {
   unvan: string;
   adres: string;
   buroTescilBelgesi?: BelgeSlot | null;
+  // İmza-kaşe görseli (PNG) — oluşturulan Proje Hizmet Sözleşmesi'ne basılır
+  imzaKase?: BelgeSlot | null;
   makMuhAdSoyad: string;
   makMuhOdaSicilNo: string;
   makMuhTelefon: string;

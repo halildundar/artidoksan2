@@ -435,6 +435,9 @@ const GORSEL_TAG_KAYNAKLARI = {
   denetci_imza: 'denetciImza',
   denci_imza_kase: 'denetciImza', // 3.CHECKLIST şablonundaki yazım
   denetci_imza_kase: 'denetciImza',
+  // SMM Proje Hizmet Sözleşmesi: SMM firmasının imza-kaşesi (server.js sözleşme
+  // oluşturma ucu firma.belgeler'e ekleyip etiketi şablona yamalar)
+  smm_imza_kase: 'smmImzaKase',
 };
 
 function createImageModule(gorselKutuBoyutlari = {}, kutuListeleri = {}) {

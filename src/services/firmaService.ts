@@ -89,6 +89,8 @@ export interface Firma {
   smmYil: number | null;
   // SMM firmasıyla yapılan sözleşme (PDF veya resim)
   smmSozlesme?: BelgeSlot | null;
+  // SMM firmasının imza-kaşesi (seçim anında havuz kaydından kopyalanır)
+  smmImzaKase?: BelgeSlot | null;
   smmKisaAd: string;
   smmUnvan: string;
   smmAdres: string;
@@ -139,6 +141,7 @@ export interface YeniFirma {
   smmFirmaId?: string | null;
   smmYil?: number | null;
   smmSozlesme?: BelgeSlot | null;
+  smmImzaKase?: BelgeSlot | null;
   smmKisaAd?: string;
   smmUnvan?: string;
   smmAdres?: string;
@@ -179,4 +182,10 @@ export function createFirma(data: YeniFirma): Promise<Firma> {
 
 export function deleteFirma(id: string): Promise<{ ok: boolean }> {
   return request<{ ok: boolean }>(`/firmalar/${id}`, { method: 'DELETE' });
+}
+
+// SMM Proje Hizmet Sözleşmesi'ni sunucuda üretir (şablon + SMM imza-kaşesi → PDF);
+// güncel firma kaydını döner (smmSozlesme yuvası üretilen PDF olur)
+export function smmSozlesmeOlustur(id: string): Promise<Firma> {
+  return request<Firma>(`/firmalar/${id}/smm-sozlesme-olustur`, { method: 'POST' });
 }

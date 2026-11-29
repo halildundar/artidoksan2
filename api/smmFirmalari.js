@@ -23,6 +23,8 @@ const smmFirmasiSchema = new mongoose.Schema(
     unvan: { type: String, trim: true, default: '' },
     adres: { type: String, trim: true, default: '' },
     buroTescilBelgesi: { type: dosyaSlotSchema, default: null },
+    // İmza-kaşe görseli (PNG) — oluşturulan Proje Hizmet Sözleşmesi'nin imza alanına basılır
+    imzaKase: { type: dosyaSlotSchema, default: null },
     // Makine mühendisi
     makMuhAdSoyad: { type: String, trim: true, default: '' },
     makMuhOdaSicilNo: { type: String, trim: true, default: '' },
@@ -43,11 +45,11 @@ const smmFirmasiSchema = new mongoose.Schema(
   { timestamps: true, collection: 'smmFirmalari' }
 );
 
-const SmmFirmasi =
+export const SmmFirmasi =
   mongoose.models.SmmFirmasi || mongoose.model('SmmFirmasi', smmFirmasiSchema);
 
 const ALANLAR = [
-  'yil', 'kisaAd', 'unvan', 'adres', 'buroTescilBelgesi',
+  'yil', 'kisaAd', 'unvan', 'adres', 'buroTescilBelgesi', 'imzaKase',
   'makMuhAdSoyad', 'makMuhOdaSicilNo', 'makMuhTelefon', 'makMuhSmmBelgesi', 'makMuhImzaSirkusu',
   'elkMuhAdSoyad', 'elkMuhOdaSicilNo', 'elkMuhTelefon', 'elkMuhSmmBelgesi', 'elkMuhImzaSirkusu',
 ];

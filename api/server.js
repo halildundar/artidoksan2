@@ -21,9 +21,10 @@ import istatistikRouter from './istatistik.js';
 import authRouter, { girisGerekli } from './auth.js';
 import { izinGerekli } from './izinler.js';
 import { gorunurlukFiltresi, kayitKorumasiMw, olusturanAlani, danismanAlani } from './gorunurluk.js';
+import path from 'node:path';
 import tescilRouter from './tescil.js';
-import yazdirRouter from './yazdir.js';
-import smmFirmalariRouter from './smmFirmalari.js';
+import yazdirRouter, { sablonDoldur, convertDocxToPdf, sablonVerisi, tarihStr, anahtarlariSil, TEMPLATES_DIR } from './yazdir.js';
+import smmFirmalariRouter, { SmmFirmasi } from './smmFirmalari.js';
 import multer from 'multer';
 import archiver from 'archiver';
 import { buildObjectKey, putObject, createViewUrl, createDownloadUrl, getObjectBuffer } from './storage.js';
@@ -159,6 +160,8 @@ const firmaSchema = new mongoose.Schema(
     smmYil: { type: Number, default: null },
     // SMM firmasıyla yapılan sözleşme (PDF veya resim)
     smmSozlesme: { type: belgeSlotSchema, default: null },
+    // SMM firmasının imza-kaşesi (PNG) — seçim anında havuz kaydından kopyalanır
+    smmImzaKase: { type: belgeSlotSchema, default: null },
     smmKisaAd: { type: String, trim: true, default: '' },
     smmUnvan: { type: String, trim: true, default: '' },
     smmAdres: { type: String, trim: true, default: '' },
@@ -534,7 +537,7 @@ app.post('/api/firmalar', async (req, res) => {
       sanayiSicilBelgeNo, sanayiSicilBelgeTarihi, sanayiSicilDosya,
       hybBelgeNo, hybIlkVerilis, hybGecerlilik, hybDosya, isoDosya, ceBelgeleri, cihazDosyalari,
       personel, muhendisler, sgkDokumleri, kurumEvrakDosyalari,
-      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
+      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmImzaKase, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
       smmMakMuhAdSoyad, smmMakMuhOdaSicilNo, smmMakMuhTelefon, smmMakMuhSmmBelgesi, smmMakMuhImzaSirkusu,
       smmElkMuhAdSoyad, smmElkMuhOdaSicilNo, smmElkMuhTelefon, smmElkMuhSmmBelgesi, smmElkMuhImzaSirkusu,
     } = req.body ?? {};
@@ -546,7 +549,7 @@ app.post('/api/firmalar', async (req, res) => {
       sanayiSicilBelgeNo, sanayiSicilBelgeTarihi, sanayiSicilDosya,
       hybBelgeNo, hybIlkVerilis, hybGecerlilik, hybDosya, isoDosya, ceBelgeleri, cihazDosyalari,
       personel, muhendisler, sgkDokumleri, kurumEvrakDosyalari,
-      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
+      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmImzaKase, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
       smmMakMuhAdSoyad, smmMakMuhOdaSicilNo, smmMakMuhTelefon, smmMakMuhSmmBelgesi, smmMakMuhImzaSirkusu,
       smmElkMuhAdSoyad, smmElkMuhOdaSicilNo, smmElkMuhTelefon, smmElkMuhSmmBelgesi, smmElkMuhImzaSirkusu,
       ...olusturanAlani(req),
@@ -597,7 +600,7 @@ app.put('/api/firmalar/:id', async (req, res) => {
       sanayiSicilBelgeNo, sanayiSicilBelgeTarihi, sanayiSicilDosya,
       hybBelgeNo, hybIlkVerilis, hybGecerlilik, hybDosya, isoDosya, ceBelgeleri, cihazDosyalari,
       personel, muhendisler, sgkDokumleri, kurumEvrakDosyalari,
-      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
+      smmTuru, smmFirmaId, smmYil, smmSozlesme, smmImzaKase, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
       smmMakMuhAdSoyad, smmMakMuhOdaSicilNo, smmMakMuhTelefon, smmMakMuhSmmBelgesi, smmMakMuhImzaSirkusu,
       smmElkMuhAdSoyad, smmElkMuhOdaSicilNo, smmElkMuhTelefon, smmElkMuhSmmBelgesi, smmElkMuhImzaSirkusu,
     } = req.body ?? {};
@@ -613,7 +616,7 @@ app.put('/api/firmalar/:id', async (req, res) => {
         sanayiSicilBelgeNo, sanayiSicilBelgeTarihi, sanayiSicilDosya,
         hybBelgeNo, hybIlkVerilis, hybGecerlilik, hybDosya, isoDosya, ceBelgeleri, cihazDosyalari,
       personel, muhendisler, sgkDokumleri, kurumEvrakDosyalari,
-        smmTuru, smmFirmaId, smmYil, smmSozlesme, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
+        smmTuru, smmFirmaId, smmYil, smmSozlesme, smmImzaKase, smmKisaAd, smmUnvan, smmAdres, smmBuroTescilBelgesi,
         smmMakMuhAdSoyad, smmMakMuhOdaSicilNo, smmMakMuhTelefon, smmMakMuhSmmBelgesi, smmMakMuhImzaSirkusu,
         smmElkMuhAdSoyad, smmElkMuhOdaSicilNo, smmElkMuhTelefon, smmElkMuhSmmBelgesi, smmElkMuhImzaSirkusu,
         ...danismanAlani(req, req.body),
@@ -624,6 +627,64 @@ app.put('/api/firmalar/:id', async (req, res) => {
     res.json(firma);
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+// ---- SMM Proje Hizmet Sözleşmesi üretimi ----
+// Şablon (tescil-temp1/22) firma + SMM bilgileriyle doldurulur, SMM firmasının
+// imza-kaşesi (PNG) imza bloğundaki PROJE FİRMASI alanına basılır, PDF üretilip
+// firmanın smmSozlesme yuvasına kaydedilir. Eski sözleşme dosyası R2'den silinir.
+function smmImzaYamasi(xml) {
+  // İmza bloğu: belge sonundaki tabloda {smm_firma_unvan} geçen SON paragraf
+  // (ilk geçiş 1.TARAFLAR bölümünde). Etiket Word'de run'lara bölünebildiğinden
+  // paragrafın düz metnine bakılır; altına {%smm_imza_kase} paragrafı eklenir.
+  let sonSon = -1, sonPpr = '';
+  for (const m of xml.matchAll(/<w:p[ >][\s\S]*?<\/w:p>/g)) {
+    const duz = m[0].replace(/<[^>]+>/g, '');
+    if (!duz.includes('{smm_firma_unvan}')) continue;
+    sonSon = m.index + m[0].length;
+    sonPpr = /<w:pPr>[\s\S]*?<\/w:pPr>/.exec(m[0])?.[0] ?? '';
+  }
+  if (sonSon === -1) return xml;
+  xml = `${xml.slice(0, sonSon)}<w:p>${sonPpr}<w:r><w:t>{%smm_imza_kase}</w:t></w:r></w:p>${xml.slice(sonSon)}`;
+  // 1. sayfa doludur; sözleşme metni de "2 sayfadır" der — imza tablosu (kaşeyle
+  // birlikte) 2. sayfada başlatılır, kaşe sayfa sonuna sıkışıp tek başına taşmaz
+  return xml.replace('<w:tbl>', '<w:p><w:r><w:br w:type="page"/></w:r></w:p><w:tbl>');
+}
+
+app.post('/api/firmalar/:id/smm-sozlesme-olustur', async (req, res) => {
+  try {
+    const firma = await Firma.findById(req.params.id);
+    if (!firma) return res.status(404).json({ message: 'Firma bulunamadı' });
+    if (!firma.smmUnvan && !firma.smmKisaAd) {
+      return res.status(400).json({ message: 'Önce SMM Bilgileri bölümünden bir SMM firması seçin.' });
+    }
+    // İmza-kaşe: firmadaki kopya, yoksa havuzdaki güncel SMM kaydı (bulunursa firmaya da kopyalanır)
+    let imzaKase = firma.smmImzaKase ?? null;
+    if (!imzaKase?.dosyaAnahtari && firma.smmFirmaId) {
+      imzaKase = (await SmmFirmasi.findById(firma.smmFirmaId).select('imzaKase').lean())?.imzaKase ?? null;
+      if (imzaKase?.dosyaAnahtari) firma.smmImzaKase = imzaKase;
+    }
+    if (!imzaKase?.dosyaAnahtari) {
+      return res.status(400).json({ message: "SMM firmasının imza-kaşesi yüklü değil — Ayarlar > SMM Firmaları'ndan PNG yükleyin." });
+    }
+    const yol = path.join(TEMPLATES_DIR, 'tescil-temp1', '22 - Proje Hizmet Sözleşmesi.docx');
+    // Tescildeki şablonla aynı etiketler; sözleşme tarihi bugün
+    const t = await sablonVerisi({ tescil: { ceBelgeIdleri: [], uretilenBelgeler: [] }, firma, asansor: null });
+    const veri = { ...t, pro_hizmet_soz_tarih: tarihStr(new Date()) };
+    const belgeler = { ...(firma.belgeler?.toObject?.() ?? firma.belgeler ?? {}), smmImzaKase: imzaKase };
+    const docx = await sablonDoldur(yol, veri, { belgeler }, { xmlYama: smmImzaYamasi });
+    const pdf = await convertDocxToPdf(docx);
+    const dosyaAdi = `Proje Hizmet Sözleşmesi - ${firma.ad}.pdf`;
+    const key = buildObjectKey('firmalar', dosyaAdi);
+    await putObject(key, pdf, 'application/pdf');
+    const eskiAnahtar = firma.smmSozlesme?.dosyaAnahtari;
+    firma.smmSozlesme = { dosyaAdi, dosyaAnahtari: key, mimeType: 'application/pdf', boyut: pdf.length, yuklenmeTarihi: new Date() };
+    await firma.save();
+    if (eskiAnahtar) await anahtarlariSil([eskiAnahtar]).catch(() => {});
+    res.json(firma);
+  } catch (err) {
+    res.status(err.status ?? 500).json({ message: err.message });
   }
 });
 
