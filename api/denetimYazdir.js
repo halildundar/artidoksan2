@@ -461,15 +461,25 @@ async function annexAksamOzetleri(denetim) {
   // ("Shenyang Bluelight Drive Technology Co.,Ltd") yalnız ilk iki kelimesiyle yazılır
   const kisaAd = (u) => bos(u).trim().split(/\s+/).slice(0, 2).join(' ');
   const kurumHarita = new Map(belgeler.map((b) => [String(b._id), [kisaAd(b.onayliKurumUnvan), bos(b.onayliKurumNobo)].filter(Boolean).join(' - ')]));
-  const satirMetni = (s) => [
-    kisaAd(s.marka),
-    bos(s.tip),
-    kurumHarita.get(String(s.belgeId)) ?? '',
-    bos(s.sertifikaNo),
-  ].filter(Boolean).join(' / ');
-  const ozet = (kodlar) => [...new Set(
-    tumSatirlar.filter((s) => kodlar.includes(s.bilesenTipiKodu)).map(satirMetni).filter(Boolean)
-  )].join('\n');
+  // Marka + kurum + sertifika no'su aynı satırlar tek satırda toplanır, tipleri
+  // virgülle yan yana yazılır: "ELKO / EHR02, EHR03, ... / D Kare - 2528 / LDsq08-..."
+  const ozet = (kodlar) => {
+    const gruplar = new Map();
+    for (const s of tumSatirlar.filter((x) => kodlar.includes(x.bilesenTipiKodu))) {
+      const marka = kisaAd(s.marka);
+      const kurum = kurumHarita.get(String(s.belgeId)) ?? '';
+      const sertifikaNo = bos(s.sertifikaNo);
+      const anahtar = [marka, kurum, sertifikaNo].join('|');
+      const g = gruplar.get(anahtar) ?? { marka, kurum, sertifikaNo, tipler: [] };
+      const tip = bos(s.tip);
+      if (tip && !g.tipler.includes(tip)) g.tipler.push(tip);
+      gruplar.set(anahtar, g);
+    }
+    return [...gruplar.values()]
+      .map((g) => [g.marka, g.tipler.join(', '), g.kurum, g.sertifikaNo].filter(Boolean).join(' / '))
+      .filter(Boolean)
+      .join('\n');
+  };
   return {
     hiz_reg_ozet: ozet(['hiz_regulatoru']),
     fren_ozet: ozet(['fren']),
