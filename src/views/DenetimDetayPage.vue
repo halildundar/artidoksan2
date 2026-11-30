@@ -1475,8 +1475,9 @@ async function ekProjeAc(slot: BelgeSlot) {
       aciklama="Tüm denetim bilgileri ve dosya linkleri PDF raporda toplandı."
       goruntule-tip="pdf" :goruntule-ad="pdfDosyaAdi || 'Denetim Raporu.pdf'" />
 
-    <!-- Yazdır popup'ı — içeriği henüz boş, kullanıcı tarifiyle doldurulacak -->
+    <!-- Yazdır popup'ı. KYS bölümü şimdilik devre dışı (kullanıcı kararı, 30 Kas 2026):
+    Modül E/H1'de de gösterilmez; yeniden açmak için kys-firma-id'ye firma?._id verilecek -->
     <YazdirPopup v-model:acik="yazdirAcik" :denetim-id="denetim?._id ?? null"
-      :kys-firma-id="denetim?.modul === 'Modul E' ? (firma?._id ?? null) : null" />
+      :kys-firma-id="null" />
   </ion-page>
 </template>

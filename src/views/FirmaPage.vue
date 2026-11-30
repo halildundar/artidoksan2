@@ -58,7 +58,7 @@ const filtreliFirmalar = computed(() => {
 const secili = ref<Firma | null>(null);
 const aktifMenu = ref(1);
 // Firma detay menüsü — Güvenlik Aksamlar panelindeki gibi ikonlu ızgara
-const menuler = [
+const menuler: { no: number; etiket: string; icon: string; devreDisi?: boolean }[] = [
   { no: 1, etiket: 'Genel Bilgiler', icon: '🏢' },
   { no: 2, etiket: 'Montajlar', icon: '🛠' },
   { no: 3, etiket: 'CE Belgeler', icon: '📜' },
@@ -67,7 +67,8 @@ const menuler = [
   { no: 6, etiket: 'Sanayi Sicil Belgesi', icon: '🏭' },
   { no: 7, etiket: 'SMM Bilgileri', icon: '👷' },
   { no: 8, etiket: 'Personel', icon: '👥' },
-  { no: 9, etiket: 'KYS', icon: '📘' },
+  // KYS şimdilik devre dışı (kullanıcı kararı, 30 Kas 2026): sonra ele alınacak
+  { no: 9, etiket: 'KYS', icon: '📘', devreDisi: true },
 ];
 
 // KYS (Modül E Kalite El Kitabı) tam sayfa paneli
@@ -922,8 +923,9 @@ onIonViewWillEnter(yukle);
           <!-- Menü ızgarası — Güvenlik Aksamlar panelindeki görünümün aynısı:
           ikon + yazı yan yana kutucuklar, seçili olan vurgulu -->
           <div class="grid grid-cols-2 gap-1.5 px-1">
-            <button v-for="m in menuler" :key="m.no" type="button" @click="aktifMenu = m.no"
-              class="flex w-full items-center gap-2 px-2.5 py-2.5 ring-1 ring-white/10"
+            <button v-for="m in menuler" :key="m.no" type="button" :disabled="m.devreDisi"
+              @click="aktifMenu = m.no"
+              class="flex w-full items-center gap-2 px-2.5 py-2.5 ring-1 ring-white/10 disabled:cursor-not-allowed disabled:opacity-40"
               :class="aktifMenu === m.no
                 ? 'bg-[#223c2d] text-ink'
                 : 'bg-surface-900 active:bg-[#1a2a20]'">
