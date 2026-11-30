@@ -29,10 +29,11 @@ export const TEKNIK_DOSYA_SETLERI = [{ deger: 'ce-td-temp1', etiket: 'Teknik Dos
 export const TUV_FORMS_SETLERI = [{ deger: 'tuv-temp1', etiket: 'Tüv Forms 1' }];
 const setSecimi = (secim, setler, varsayilan) => (setler.some((s) => s.deger === secim) ? secim : varsayilan);
 
-// Beyan şablonu denetimin modülüne göre seçilir (tescildeki abBeyaniSablonu ile aynı kural)
+// Beyan şablonu denetimin modülüne göre seçilir. Çift NoBo bloklu "B VE E" şablonu
+// yalnız Modül E'de kullanılır (E beyanı dayanak B belgesini de gösterir); Modül B
+// dahil diğerleri tek NoBo alanlı 7.1 şablonunu kullanır (kullanıcı kararı, 30 Kas 2026)
 function abBeyaniDosyasi({ denetim }) {
-  const kod = ceModulKodu(denetim.modul);
-  return kod === 'G' || kod === 'H1' ? '7.1-AB UYGUNLUK BEYANI G VE H.docx' : '7-AB UYGUNLUK BEYANI B VE E.docx';
+  return ceModulKodu(denetim.modul) === 'E' ? '7-AB UYGUNLUK BEYANI B VE E.docx' : '7.1-AB UYGUNLUK BEYANI G VE H.docx';
 }
 
 // Risk analizinin gerekli olup olmadığı asansör ölçülerinden hesaplanır
