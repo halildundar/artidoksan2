@@ -399,9 +399,13 @@ const aksamSecenekleri = computed<AksamGrup[]>(() => {
   const satirlar: AksamSatir[] = [];
   // 1:1 askılı asansörde dişlisiz motorlar listelenmez
   const dislisizHaric = kod === 'motor' && asansor.value?.askiTipi === '1:1';
+  // Makine dairesiz (MRL) asansörde dişlili motorlar listelenmez — yalnız dişlisizler;
+  // makine dairelide (MR) ikisi de listelenir
+  const disliliHaric = kod === 'motor' && asansor.value?.makinaKonumu === 'MRL';
   for (const belge of katalog.value) {
     if (belge.bilesenTipiKodu !== kod) continue;
     if (dislisizHaric && (belge as { kaynakKod?: string }).kaynakKod === 'motor_dislisiz') continue;
+    if (disliliHaric && (belge as { kaynakKod?: string }).kaynakKod === 'motor_dislili') continue;
     // Tipi olmayan belge tek satır olarak sunulur
     for (const tip of (belge.tipler.length ? belge.tipler : [''])) {
       satirlar.push({
