@@ -383,12 +383,13 @@ function aksamAdet(kod: string | null) {
   return secilenGruplar(kod).length;
 }
 
-// Başlık altındaki özet: farklı marka sayısı ve toplam adet ("7 marka - 17 adet")
+// Başlık altındaki özet: farklı marka sayısı ve toplam adet ("7 marka - 17 adet") —
+// marka sayımı sınırdaki kuralla aynı (varyantlar tek, grup başına bir marka)
 function markaOzeti(kod: string | null) {
   const gruplar = secilenGruplar(kod);
   if (!gruplar.length) return '';
-  const markalar = new Set(gruplar.flatMap((g) => g.markalar.filter(Boolean).map(markaAnahtari)));
-  return `${markalar.size} marka - ${gruplar.length} adet`;
+  const markalar = markalariBirlestir(gruplar.map(grupMarkaAnahtari));
+  return `${markalar.length} marka - ${gruplar.length} adet`;
 }
 
 // Popup seçenekleri: açık komponentin katalog belgeleri, sertifika numarasına göre birleşik;
@@ -590,21 +591,34 @@ const markaAnahtari = (m: string) => {
   return parcalar.length ? parcalar.join(' ') : kucuk;
 };
 
-// Taslakta seçili grupların farklı marka kümesi
-const taslakMarkalari = computed(() => {
-  const markalar = new Set<string>();
-  for (const g of aksamSecenekleri.value) {
-    if (taslakSecim.value.has(g.anahtar)) for (const m of g.markalar) markalar.add(markaAnahtari(m));
+// Bir adın tüm kelimeleri diğerinin içinde geçiyorsa aynı üretici sayılır
+// ("KDS" / "KINETEK KDS", "SUZHOU TORIN" / "SUZHOU TORIN DRIVE")
+const kelimeAltKumesiMi = (a: string, b: string) => {
+  const bk = new Set(b.split(' '));
+  return a.split(' ').every((k) => bk.has(k));
+};
+// Anahtar listesi, kelime alt kümesi olan varyantlar tek sayılacak şekilde birleştirilir
+function markalariBirlestir(anahtarlar: string[]): string[] {
+  const sonuc: string[] = [];
+  for (const k of [...anahtarlar].filter(Boolean).sort((x, y) => x.length - y.length)) {
+    if (!sonuc.some((v) => kelimeAltKumesiMi(v, k) || kelimeAltKumesiMi(k, v))) sonuc.push(k);
   }
-  return markalar;
-});
+  return sonuc;
+}
+// Aynı sertifikadaki grup TEK marka sayılır (belgede aynı ürünün marka varyantları /
+// ortak markaları listelenir — "SUZHOU TORIN DRIVE | KLEEMAN" seçimi 2 marka tüketmez)
+const grupMarkaAnahtari = (g: AksamGrup) =>
+  markalariBirlestir(g.markalar.map(markaAnahtari))[0] ?? '';
+
+// Taslakta seçili grupların marka anahtarları (grup başına bir tane)
+const taslakMarkalari = computed(() =>
+  aksamSecenekleri.value.filter((g) => taslakSecim.value.has(g.anahtar)).map(grupMarkaAnahtari)
+);
 
 // Bu grup eklenirse farklı marka sayısı sınırı aşılır mı? (zaten seçili grup etkilenmez)
 function markaSiniriAsilir(g: AksamGrup) {
   if (taslakSecim.value.has(g.anahtar)) return false;
-  const markalar = new Set(taslakMarkalari.value);
-  for (const m of g.markalar) markalar.add(markaAnahtari(m));
-  return markalar.size > AKSAM_MAX;
+  return markalariBirlestir([...taslakMarkalari.value, grupMarkaAnahtari(g)]).length > AKSAM_MAX;
 }
 
 function taslakToggle(g: AksamGrup) {
@@ -1337,7 +1351,7 @@ async function ekProjeAc(slot: BelgeSlot) {
           class="flex shrink-0 items-center justify-between border-b border-white/5 bg-surface-bar px-4 py-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
           <h2 class="truncate text-sm font-bold text-ink">
             {{ aksamBaslik }}
-            <span class="font-semibold text-ink-muted/80">({{ taslakMarkalari.size }}/{{ AKSAM_MAX }} marka)</span>
+            <span class="font-semibold text-ink-muted/80">({{ markalariBirlestir(taslakMarkalari).length }}/{{ AKSAM_MAX }} marka)</span>
           </h2>
           <button type="button" @click="aksamSecKod = null" aria-label="Vazgeç"
             class="grid h-8 w-8 shrink-0 place-items-center bg-surface-800 text-ink-muted ring-1 ring-white/10">
