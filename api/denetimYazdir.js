@@ -407,9 +407,21 @@ function durakListesi(asansor) {
 const kalemVerisi = (veri, kalem, baglam) => kalemVerisiTemel(veri, kalem, baglam);
 
 async function kalemVerisiTemel(veri, kalem, baglam) {
-  const { asansor, denetim, denetci } = baglam;
+  const { asansor, denetim, denetci, firma } = baglam;
   if (kalem.kod.startsWith('certificate-annex-')) return { ...veri, ...annexAciklamasi(asansor, kalem, veri), ...(await annexAksamOzetleri(denetim)) };
   if (kalem.kod === 'checklist') return { ...veri, ...checklistVerisi(asansor, String(denetim._id)) };
+  // 10.CONTRACT: § 0.2 ürün adı; üretici imza bloğunda sözleşme tarihi (denetim
+  // tarihinden 1 gün önce, gg.AA.yyyy) ve firma yetkilisi / genel müdür adı
+  if (kalem.kod === 'contract') {
+    const birGunOnce = denetim.denetimTarihi ? new Date(denetim.denetimTarihi) : null;
+    if (birGunOnce) birGunOnce.setDate(birGunOnce.getDate() - 1);
+    return {
+      ...veri,
+      urun_adi: 'Lift',
+      sozlesme_tarihi: birGunOnce ? tarihStr(birGunOnce) : '',
+      firma_yetkilisi: bos(firma?.yetkili) || bos(firma?.personel?.genelMudur),
+    };
+  }
   if (kalem.kod === 'module-b-certificate') return { ...veri, ...makineTipiAlanlari(denetim, asansor) };
   if (kalem.kod === 'module-e-certificate') return { ...veri, ...makineTipiAlanlari(denetim, asansor) };
   // AB Uygunluk Beyanı: onaylı kurum adresindeki boş satırlar tek satıra indirilir (sayfa 1'de yer açar, imza-kaşe sığsın)
@@ -784,6 +796,25 @@ function annexOzetParagrafYamasi(xml) {
   });
 }
 
+// 10.CONTRACT § 0.1: eski tip (FORMCHECKBOX) onay kutularından denetim modülüne uyan
+// Lifts satırınınki işaretlenir (ffData default=1 — LibreOffice kutuyu işaretli basar).
+// Satır metinleri "safety components" satırlarıyla karışmayacak kadar özgüldür.
+const CONTRACT_MODUL_SATIRLARI = {
+  B: 'Type examination for lifts',
+  E: 'Conformity to type based on product quality assurance for lifts',
+  H1: 'Conformity based on full quality assurance plus design examination for lifts',
+  G: 'Conformity based on unit verification for lifts',
+};
+function contractModulYamasi(xml, modulKodu) {
+  const hedef = CONTRACT_MODUL_SATIRLARI[modulKodu];
+  if (!hedef) return xml;
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+    const duz = p.replace(/<[^>]+>/g, '');
+    if (!duz.includes(hedef)) return p;
+    return p.replace('<w:default w:val="0"/>', '<w:default w:val="1"/>');
+  });
+}
+
 const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
   checkboxTagleri: isaretlenecekCheckboxTagleri(ceModulKodu(denetim.modul)),
   ...(kalem?.riskGrup ? { cokluGorseller: { 'risk_analiz_resimlerİ': riskResimAnahtarlari(asansor, kalem.riskGrup) } } : {}),
@@ -795,6 +826,7 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
     if (kalem?.kod === 'photo') return fotoXmlYama(xml, asansor);
     const yamali = icindekilerSayfaKirilimi(wordSayfaKirilimlari(hucreIciKonumlariDuzelt(birlesikSatirlariTekle(bosDolguTablolariniKaldir(checklistYamasi(xml))))));
     if (kalem?.kod === 'module-g-certificate') return bosParagraflariKucult(yamali);
+    if (kalem?.kod === 'contract') return contractModulYamasi(yamali, ceModulKodu(denetim.modul));
     if (kalem?.kod === 'deviation-report') return uzunSatirlariEsnet(yamali);
     if (kalem?.kod === 'application-form') return basvuruBosParagraflariniKaldir(yamali, 'I declare that:');
     // Sabit ürün açıklaması satırları etikete çevrilir (makine tipi seçimine göre doldurulur)

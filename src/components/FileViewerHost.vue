@@ -102,10 +102,132 @@ function onKeydown(e: KeyboardEvent) {
   }
 }
 
+// ---- İki parmak yakınlaştırma (pinch) + tutup çekerek gezinme ----
+// Resim/video: ölçek transform ile anlık uygulanır; büyütülmüş resim translate ile gezdirilir
+// (transform taşma oluşturmadığından stage scroll'u resimde işe yaramaz).
+// PDF: pinch sırasında ucuz bir CSS önizleme ölçeği uygulanır, parmaklar kalkınca gerçek
+// ölçek işlenip sayfalar bir kez yeniden çizilir; tek parmak gezinme stage scroll'uyla doğaldır.
+const imgOffset = ref({ x: 0, y: 0 });
+const pdfPinchPreview = ref(1);
+const etkilesimde = ref(false); // pinch/sürükleme sırasında transition kapatılır
+let pinch: { startDist: number; startScale: number } | null = null;
+let surukle: { sx: number; sy: number; sl: number; st: number; ox: number; oy: number; hareket: boolean } | null = null;
+
+const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+const dokunusMesafesi = (t: TouchList) =>
+  Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+
+function stageTouchStart(e: TouchEvent) {
+  if (e.touches.length === 2) {
+    pinch = { startDist: dokunusMesafesi(e.touches), startScale: scale.value };
+    etkilesimde.value = true;
+  } else if (e.touches.length === 1 && file.value?.type === 'image' && scale.value > 1) {
+    surukle = {
+      sx: e.touches[0].clientX, sy: e.touches[0].clientY, sl: 0, st: 0,
+      ox: imgOffset.value.x, oy: imgOffset.value.y, hareket: false,
+    };
+    etkilesimde.value = true;
+  }
+}
+
+function stageTouchMove(e: TouchEvent) {
+  if (pinch && e.touches.length === 2) {
+    e.preventDefault();
+    const hedef = clampScale(pinch.startScale * (dokunusMesafesi(e.touches) / pinch.startDist));
+    if (file.value?.type === 'pdf') pdfPinchPreview.value = hedef / (scale.value || 1);
+    else scale.value = hedef;
+  } else if (surukle && e.touches.length === 1) {
+    e.preventDefault();
+    surukle.hareket = true;
+    imgOffset.value = {
+      x: surukle.ox + (e.touches[0].clientX - surukle.sx),
+      y: surukle.oy + (e.touches[0].clientY - surukle.sy),
+    };
+  }
+}
+
+function stageTouchEnd(e: TouchEvent) {
+  if (pinch && e.touches.length < 2) {
+    if (file.value?.type === 'pdf' && pdfPinchPreview.value !== 1) {
+      const sahne = stageEl.value;
+      const oran = pdfPinchPreview.value;
+      scale.value = clampScale(scale.value * oran); // watcher sayfaları yeniden çizer
+      pdfPinchPreview.value = 1;
+      // Görünen merkez yaklaşık korunur (yeniden çizim canvas boyutlarını oranla büyütür)
+      if (sahne && oran !== 1) {
+        const cx = sahne.clientWidth / 2;
+        const cy = sahne.clientHeight / 2;
+        sahne.scrollLeft = (sahne.scrollLeft + cx) * oran - cx;
+        sahne.scrollTop = (sahne.scrollTop + cy) * oran - cy;
+      }
+    }
+    pinch = null;
+  }
+  if (e.touches.length === 0) {
+    surukle = null;
+    etkilesimde.value = false;
+  }
+}
+
+// Fare ile tutup çekme: resimde translate, PDF/videoda stage scroll'u sürülür
+function stagePointerDown(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || e.button !== 0) return;
+  const sahne = stageEl.value;
+  if (!sahne) return;
+  surukle = {
+    sx: e.clientX, sy: e.clientY, sl: sahne.scrollLeft, st: sahne.scrollTop,
+    ox: imgOffset.value.x, oy: imgOffset.value.y, hareket: false,
+  };
+  etkilesimde.value = true;
+  sahne.setPointerCapture(e.pointerId);
+}
+
+function stagePointerMove(e: PointerEvent) {
+  if (e.pointerType !== 'mouse' || !surukle) return;
+  const dx = e.clientX - surukle.sx;
+  const dy = e.clientY - surukle.sy;
+  if (Math.abs(dx) + Math.abs(dy) > 4) surukle.hareket = true;
+  if (file.value?.type === 'image' && scale.value > 1) {
+    imgOffset.value = { x: surukle.ox + dx, y: surukle.oy + dy };
+  } else if (stageEl.value) {
+    stageEl.value.scrollLeft = surukle.sl - dx;
+    stageEl.value.scrollTop = surukle.st - dy;
+  }
+}
+
+function stagePointerUp(e: PointerEvent) {
+  if (e.pointerType !== 'mouse') return;
+  surukle = null;
+  etkilesimde.value = false;
+}
+
+// Boş alana tıklayınca kapanma, sürükleme hareketiyle karışmasın: bırakmadan önce
+// hareket olduysa takip eden click yoksayılır
+let sonSuruklemeHareketliydi = false;
+function stageClick(e: MouseEvent) {
+  if (e.target !== stageEl.value) return;
+  if (sonSuruklemeHareketliydi) { sonSuruklemeHareketliydi = false; return; }
+  closeFile();
+}
+
+function stagePointerUpWrapped(e: PointerEvent) {
+  sonSuruklemeHareketliydi = !!surukle?.hareket;
+  stagePointerUp(e);
+}
+
+// Ölçek sığdırmaya dönünce resim kaydırması sıfırlanır
+watch(scale, (s) => {
+  if (s <= 1) imgOffset.value = { x: 0, y: 0 };
+});
+
 watch(isOpen, async (open) => {
   if (open) {
     scale.value = 1;
     pdfFitMode.value = 'width';
+    imgOffset.value = { x: 0, y: 0 };
+    pdfPinchPreview.value = 1;
+    pinch = null;
+    surukle = null;
     document.body.style.overflow = 'hidden';
     await nextTick();
     containerEl.value?.focus();
@@ -170,13 +292,21 @@ watch(isOpen, async (open) => {
         </div>
       </div>
 
-      <div ref="stageEl" class="file-viewer__stage" @click.self="closeFile">
+      <div ref="stageEl" class="file-viewer__stage" @click="stageClick"
+        @touchstart="stageTouchStart" @touchmove="stageTouchMove"
+        @touchend="stageTouchEnd" @touchcancel="stageTouchEnd"
+        @pointerdown="stagePointerDown" @pointermove="stagePointerMove"
+        @pointerup="stagePointerUpWrapped" @pointercancel="stagePointerUp">
         <img
           v-if="file.type === 'image'"
           :src="file.url"
           :alt="downloadName"
           class="file-viewer__media file-viewer__media--image"
-          :style="{ transform: `scale(${scale})` }"
+          :style="{
+            transform: `translate(${imgOffset.x}px, ${imgOffset.y}px) scale(${scale})`,
+            transition: etkilesimde ? 'none' : 'transform 0.15s ease',
+          }"
+          draggable="false"
         />
         <video
           v-else-if="file.type === 'video'"
@@ -192,7 +322,8 @@ watch(isOpen, async (open) => {
             {{ pdfError }}
             <a :href="file.downloadUrl ?? file.url" target="_blank" rel="noopener" class="file-viewer__status-link">İndirmeyi dene</a>
           </div>
-          <div v-else class="file-viewer__pdf">
+          <div v-else class="file-viewer__pdf"
+            :style="pdfPinchPreview !== 1 ? { transform: `scale(${pdfPinchPreview})`, transformOrigin: '50% 0' } : undefined">
             <canvas
               v-for="i in pdfPageCount"
               :key="i"
@@ -299,12 +430,21 @@ watch(isOpen, async (open) => {
   justify-content: center;
   align-items: safe center;
   justify-content: safe center;
+  /* Tek parmak doğal kaydırma kalır; iki parmak pinch'i tarayıcı yerine biz işleriz */
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.file-viewer__stage:active {
+  cursor: grabbing;
 }
 
 .file-viewer__media {
   display: block;
   margin: 0 auto;
   transition: transform 0.15s ease;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 .file-viewer__media--image,
