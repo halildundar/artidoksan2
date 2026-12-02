@@ -28,7 +28,8 @@ import { imageSize } from 'image-size';
 import smmFirmalariRouter, { SmmFirmasi } from './smmFirmalari.js';
 import multer from 'multer';
 import archiver from 'archiver';
-import { buildObjectKey, putObject, createViewUrl, createDownloadUrl, getObjectBuffer } from './storage.js';
+import { PassThrough } from 'node:stream';
+import { buildObjectKey, putObject, createViewUrl, createDownloadUrl, getObjectBuffer, getObjectStream, putObjectStream } from './storage.js';
 import { kaydiVeDosyalariniSil } from './depoTemizlik.js';
 import kisaLinkRouter, { kisaIndirmeLinki } from './kisaLink.js';
 import { zipTemizliginiZamanla } from './zipTemizlik.js';
@@ -444,17 +445,9 @@ app.get('/api/dosya-url', async (req, res) => {
 // toplanıp R2'ye yazılır ve paylaşılabilir imzalı indirme linki döner ----
 const ZIP_URL_TTL_SECONDS = 7 * 24 * 60 * 60; // imzalı URL üst sınırı (7 gün)
 
-function zipOlustur(girdiler) {
-  return new Promise((resolve, reject) => {
-    const archive = archiver('zip', { zlib: { level: 6 } });
-    const parcalar = [];
-    archive.on('data', (parca) => parcalar.push(parca));
-    archive.on('error', reject);
-    archive.on('end', () => resolve(Buffer.concat(parcalar)));
-    for (const g of girdiler) archive.append(g.buffer, { name: g.ad });
-    archive.finalize();
-  });
-}
+// ZIP tamamen AKIŞLA üretilir: kaynak dosyalar R2'den stream okunur, archiver
+// çıktısı multipart upload ile R2'ye yazılır. ZIP'in tamamı hiçbir an bellekte
+// tutulmaz — eski buffer'lı yol Render Free'nin 512 MB sınırını aşıyordu.
 
 // Birden çok dosya için paylaşılabilir (7 gün geçerli) indirme linkleri —
 // PDF raporlarının içine gömülen dosya linkleri için kullanılır.
@@ -483,17 +476,33 @@ app.post('/api/dosya-linkleri', async (req, res) => {
 });
 
 app.post('/api/zip-link', async (req, res) => {
+  let yukleme = null;
   try {
     const { ad, dosyalar } = req.body ?? {};
-    if (!Array.isArray(dosyalar) || !dosyalar.length) {
+    const gecerli = (Array.isArray(dosyalar) ? dosyalar : []).filter((d) => d?.dosyaAnahtari);
+    if (!gecerli.length) {
       return res.status(400).json({ message: 'Ziplenecek dosya listesi boş' });
     }
-    // Aynı dosya adı iki kez geçerse ZIP içinde " (2)", " (3)"… ekiyle ayrışır
+    // İndirilen dosya adı her zaman .zip ile biter
+    const zipTaban = String(ad || 'dosyalar').trim() || 'dosyalar';
+    const zipAdi = /\.zip$/i.test(zipTaban) ? zipTaban : `${zipTaban}.zip`;
+    const key = buildObjectKey('zipler', zipAdi);
+
+    const archive = archiver('zip', { zlib: { level: 6 } });
+    const cikis = new PassThrough();
+    let boyut = 0;
+    cikis.on('data', (parca) => { boyut += parca.length; });
+    // archiver hatası (kaynak akış dahil) upload'a iletilir; dinleyicisiz 'error' süreci düşürür
+    archive.on('error', (e) => cikis.destroy(e));
+    archive.pipe(cikis);
+    yukleme = putObjectStream(key, cikis, 'application/zip');
+    const bitti = yukleme.done();
+
+    // Aynı dosya adı iki kez geçerse ZIP içinde " (2)", " (3)"… ekiyle ayrışır.
+    // Girdiler SIRAYLA eklenir: bir girdinin R2 akışı tamamen ZIP'e yazılmadan
+    // sıradakinin akışı açılmaz (açık bekleyen bağlantılar zaman aşımına uğramasın)
     const kullanilan = new Map();
-    const girdiler = [];
-    for (const d of dosyalar) {
-      if (!d?.dosyaAnahtari) continue;
-      const buffer = await getObjectBuffer(String(d.dosyaAnahtari));
+    for (const d of gecerli) {
       let isim = String(d.dosyaAdi || 'dosya');
       const sayi = (kullanilan.get(isim) ?? 0) + 1;
       kullanilan.set(isim, sayi);
@@ -501,20 +510,22 @@ app.post('/api/zip-link', async (req, res) => {
         const nokta = isim.lastIndexOf('.');
         isim = nokta > 0 ? `${isim.slice(0, nokta)} (${sayi})${isim.slice(nokta)}` : `${isim} (${sayi})`;
       }
-      girdiler.push({ ad: isim, buffer });
+      const akis = await getObjectStream(String(d.dosyaAnahtari));
+      await new Promise((resolve, reject) => {
+        const tamam = () => { archive.off('error', hata); resolve(); };
+        const hata = (e) => { archive.off('entry', tamam); reject(e); };
+        archive.once('entry', tamam);
+        archive.once('error', hata);
+        archive.append(akis, { name: isim });
+      });
     }
-    if (!girdiler.length) {
-      return res.status(400).json({ message: 'Ziplenecek dosya bulunamadı' });
-    }
-    const zipBuffer = await zipOlustur(girdiler);
-    // İndirilen dosya adı her zaman .zip ile biter
-    const zipTaban = String(ad || 'dosyalar').trim() || 'dosyalar';
-    const zipAdi = /\.zip$/i.test(zipTaban) ? zipTaban : `${zipTaban}.zip`;
-    const key = buildObjectKey('zipler', zipAdi);
-    await putObject(key, zipBuffer, 'application/zip');
-    const url = await kisaIndirmeLinki(req, key, zipAdi, ZIP_URL_TTL_SECONDS, zipBuffer.length);
-    res.json({ url, boyut: zipBuffer.length, dosyaSayisi: girdiler.length });
+    await archive.finalize();
+    await bitti;
+
+    const url = await kisaIndirmeLinki(req, key, zipAdi, ZIP_URL_TTL_SECONDS, boyut);
+    res.json({ url, boyut, dosyaSayisi: gecerli.length });
   } catch (err) {
+    if (yukleme) await yukleme.abort().catch(() => {});
     res.status(err.status ?? 500).json({ message: err.message });
   }
 });

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { Upload } from '@aws-sdk/lib-storage';
 
 // Cloudflare R2 dosya deposu — artidoksan1'deki storage/r2.js deseninin
 // sadeleştirilmiş hali. Firma evrakları (logo, imza/kaşe, resmi belgeler)
@@ -91,4 +92,25 @@ export async function getObjectBuffer(key) {
     new GetObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key })
   );
   return Buffer.from(await res.Body.transformToByteArray());
+}
+
+// R2'deki nesneyi akış (Readable) olarak döner — büyük dosyalar belleğe alınmadan
+// ZIP'e eklenir (512 MB bellek sınırı aşımının önlemi).
+export async function getObjectStream(key) {
+  const res = await getClient().send(
+    new GetObjectCommand({ Bucket: process.env.R2_BUCKET, Key: key })
+  );
+  return res.Body;
+}
+
+// Akıştan R2'ye parça parça (multipart) yükleme başlatır; dönen Upload nesnesinin
+// done() sözü tamamlanınca nesne yazılmıştır, hata halinde abort() çağrılabilir.
+// queueSize 1 + 8 MB parça: bellekte aynı anda en çok ~8 MB tutulur.
+export function putObjectStream(key, body, mimeType) {
+  return new Upload({
+    client: getClient(),
+    params: { Bucket: process.env.R2_BUCKET, Key: key, Body: body, ContentType: mimeType },
+    queueSize: 1,
+    partSize: 8 * 1024 * 1024,
+  });
 }
