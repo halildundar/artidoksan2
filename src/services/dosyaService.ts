@@ -50,11 +50,12 @@ export function createZipLink(
 // Birden çok dosya için paylaşılabilir (7 gün geçerli) indirme linkleri —
 // PDF raporlarının içine gömülür. Sonuç: dosyaAnahtari → url
 export function createDosyaLinkleri(
-  dosyalar: Pick<BelgeSlot, 'dosyaAnahtari' | 'dosyaAdi'>[]
+  dosyalar: Pick<BelgeSlot, 'dosyaAnahtari' | 'dosyaAdi'>[],
+  kisa = false
 ): Promise<Record<string, string>> {
   return request<{ linkler: Record<string, string> }>('/dosya-linkleri', {
     method: 'POST',
-    body: JSON.stringify({ dosyalar }),
+    body: JSON.stringify({ dosyalar, kisa }),
   }).then((r) => r.linkler);
 }
 

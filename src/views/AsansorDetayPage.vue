@@ -6,6 +6,7 @@ import { getAsansor, updateAsansor, type Asansor, type AsansorGuncelleme, type G
 import { getAksamBelgeleri, type AksamBelgesi } from '@/services/aksamBelgesiService';
 import { getDosyaUrl, getDosyaIndirUrl, uploadDosya, type BelgeSlot } from '@/services/dosyaService';
 import LinkPopup from '@/components/LinkPopup.vue';
+import { useAuth } from '@/composables/useAuth';
 import { useAsansorPdf } from '@/composables/useAsansorPdf';
 import FotoCekModal from '@/components/FotoCekModal.vue';
 import SilmeOnayi from '@/components/SilmeOnayi.vue';
@@ -58,7 +59,8 @@ import {
 // bilgi kartı ve her bölümün başlık + metin ÖZET kartları listelenir.
 const route = useRoute();
 const router = useRouter();
-const { pdfAcik, pdfUrl, pdfHata, pdfDosyaAdi, pdfOlustur } = useAsansorPdf();
+const { adminMi } = useAuth();
+const { pdfAcik, pdfUrl, pdfHata, pdfDosyaAdi, pdfOlustur, jsonAcik, jsonUrl, jsonHata, jsonOlustur } = useAsansorPdf();
 
 const id = computed(() => route.params.id as string);
 
@@ -1720,6 +1722,10 @@ const onBilgi = computed(() => {
             <p v-if="firmaAdi" class="truncate text-[11px] text-ink-muted">{{ firmaAdi }}</p>
           </div>
           <!-- Asansör bilgileri PDF'i: oluşturulur ve paylaşılabilir indirme linki verilir -->
+          <button v-if="asansor && adminMi" type="button" @click="jsonOlustur(asansor)"
+            class="flex h-8 shrink-0 items-center gap-1 bg-[#2b5c3d] px-2.5 text-[11px] font-semibold text-ink ring-1 ring-white/10 active:bg-[#346e4a]">
+            JSON
+          </button>
           <button v-if="asansor" type="button" @click="pdfOlustur(asansor)"
             class="flex h-8 shrink-0 items-center gap-1 bg-[#2b5c3d] px-2.5 text-[11px] font-semibold text-ink ring-1 ring-white/10 active:bg-[#346e4a]">
             <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -2348,6 +2354,9 @@ const onBilgi = computed(() => {
         ? `${asansor?.kurumEvraklari?.[kurumEvrakSilinecek]?.dosyaAdi || 'Kurum evrakı'}`
         : ''"
       @vazgec="kurumEvrakSilinecek = null" @onayla="kurumEvrakSilOnayla" />
+    <LinkPopup v-if="adminMi" v-model:acik="jsonAcik" :url="jsonUrl" :hata="jsonHata"
+    bekleme-metni="Asansör JSON dosyası oluşturuluyor…"
+    aciklama="Asansör bilgileri JSON dosyası olarak hazırlandı." />
     <LinkPopup v-model:acik="pdfAcik" :url="pdfUrl" :hata="pdfHata"
       bekleme-metni="Asansör bilgileri PDF'i oluşturuluyor…"
       aciklama="Asansörün tüm bilgileri, şemaları ve dosya linkleri PDF'te toplandı."

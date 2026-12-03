@@ -453,7 +453,7 @@ const ZIP_URL_TTL_SECONDS = 7 * 24 * 60 * 60; // imzalı URL üst sınırı (7 g
 // PDF raporlarının içine gömülen dosya linkleri için kullanılır.
 app.post('/api/dosya-linkleri', async (req, res) => {
   try {
-    const { dosyalar } = req.body ?? {};
+    const { dosyalar, kisa } = req.body ?? {};
     if (!Array.isArray(dosyalar) || !dosyalar.length) {
       return res.status(400).json({ message: 'Dosya listesi boş' });
     }
@@ -463,11 +463,10 @@ app.post('/api/dosya-linkleri', async (req, res) => {
     const linkler = {};
     for (const d of dosyalar) {
       if (!d?.dosyaAnahtari || linkler[d.dosyaAnahtari]) continue;
-      linkler[d.dosyaAnahtari] = await createDownloadUrl(
-        String(d.dosyaAnahtari),
-        String(d.dosyaAdi || 'dosya'),
-        ZIP_URL_TTL_SECONDS
-      );
+      // kisa=true: paylaşılacak link kısa (/d/<kod>) üretilir; PDF içine gömülenler uzun imzalı kalır
+      linkler[d.dosyaAnahtari] = kisa
+        ? await kisaIndirmeLinki(req, String(d.dosyaAnahtari), String(d.dosyaAdi || 'dosya'), ZIP_URL_TTL_SECONDS)
+        : await createDownloadUrl(String(d.dosyaAnahtari), String(d.dosyaAdi || 'dosya'), ZIP_URL_TTL_SECONDS);
     }
     res.json({ linkler });
   } catch (err) {

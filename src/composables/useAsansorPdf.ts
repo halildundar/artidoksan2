@@ -4,6 +4,7 @@ import { getFirma } from '@/services/firmaService';
 import { uploadDosya, createDosyaLinkleri } from '@/services/dosyaService';
 import { asansorPdfBlob, asansorDosyaSlotlari } from '@/utils/denetimPdf';
 import { asansorSemaCizimleri } from '@/utils/semaPdf';
+import { asansorJson } from '@/utils/asansorJson';
 
 // Asansör bilgi raporu: asansörün tüm bilgileri tablo düzeniyle PDF'e dökülür, yüklenir ve paylaşılabilir
 // (7 gün geçerli) indirme linki popup'ı (LinkPopup) için durum üretilir — asansör bilgi popup'ı ve
@@ -13,6 +14,26 @@ export function useAsansorPdf() {
   const pdfUrl = ref('');
   const pdfHata = ref('');
   const pdfDosyaAdi = ref('Asansor-Bilgileri.pdf');
+
+  // Asansör JSON dosyası: oluşturulur, yüklenir, kısa indirme linki popup'ta (LinkPopup) verilir
+  const jsonAcik = ref(false);
+  const jsonUrl = ref('');
+  const jsonHata = ref('');
+  async function jsonOlustur(a: Asansor | null) {
+    if (!a) return;
+    jsonAcik.value = true;
+    jsonUrl.value = '';
+    jsonHata.value = '';
+    try {
+      const ad = `Asansor-${(a.seriNo || a.yapiRuhsatNo || 'Bilgileri').replace(/[\/:*?"<>|\s]+/g, '-')}.json`;
+      const icerik = JSON.stringify(asansorJson(a), null, 2);
+      const slot = await uploadDosya(new File([icerik], ad, { type: 'application/json' }));
+      const linkler = await createDosyaLinkleri([slot], true);
+      jsonUrl.value = linkler[slot.dosyaAnahtari];
+    } catch (e) {
+      jsonHata.value = e instanceof Error ? e.message : 'JSON oluşturulamadı';
+    }
+  }
 
   async function pdfOlustur(a: Asansor | null) {
     if (!a) return;
@@ -31,12 +52,12 @@ export function useAsansorPdf() {
       const ad = `Asansor-${(a.seriNo || a.yapiRuhsatNo || 'Bilgileri').replace(/[\/:*?"<>|\s]+/g, '-')}.pdf`;
       pdfDosyaAdi.value = ad;
       const slot = await uploadDosya(new File([blob], ad, { type: 'application/pdf' }));
-      const pdfLinkler = await createDosyaLinkleri([slot]);
+      const pdfLinkler = await createDosyaLinkleri([slot], true);
       pdfUrl.value = pdfLinkler[slot.dosyaAnahtari];
     } catch (e) {
       pdfHata.value = e instanceof Error ? e.message : 'PDF oluşturulamadı';
     }
   }
 
-  return { pdfAcik, pdfUrl, pdfHata, pdfDosyaAdi, pdfOlustur };
+  return { pdfAcik, pdfUrl, pdfHata, pdfDosyaAdi, pdfOlustur, jsonAcik, jsonUrl, jsonHata, jsonOlustur };
 }
