@@ -2,6 +2,8 @@
 import { IonPage, IonContent, IonHeader, onIonViewWillEnter } from '@ionic/vue';
 import { computed, provide, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import { getSmmFirmalari } from '@/services/smmFirmaService';
+import { getFirma, type Firma } from '@/services/firmaService';
 import { getAsansor, updateAsansor, type Asansor, type AsansorGuncelleme, type GuvenlikAksami } from '@/services/asansorService';
 import { getAksamBelgeleri, type AksamBelgesi } from '@/services/aksamBelgesiService';
 import { getDosyaUrl, getDosyaIndirUrl, uploadDosya, type BelgeSlot } from '@/services/dosyaService';
@@ -143,11 +145,16 @@ const sarkacBelgeleri = computed(() =>
   katalogBelgeler.value.filter((b) => b.bilesenTipiKodu === 'sarkac_test_raporu')
 );
 
+const firmaKaydi = ref<Firma | null>(null);
+
 async function yukle() {
   yukleniyor.value = true;
   hata.value = '';
   try {
     asansor.value = await getAsansor(id.value);
+    // SMM paneli: asansörde SMM yoksa firma kaydındaki SMM bilgileri gösterilir
+    const fid = typeof asansor.value.firmaId === 'object' && asansor.value.firmaId ? asansor.value.firmaId._id : (asansor.value.firmaId as string | null);
+    firmaKaydi.value = fid ? await getFirma(fid).catch(() => null) : null;
   } catch (e) {
     hata.value = e instanceof Error ? e.message : 'Asansör yüklenemedi';
   } finally {
@@ -197,13 +204,51 @@ function geri() {
   router.back();
 }
 
+// SMM Güncelle: asansöre kopyalanmış SMM bilgileri havuzdaki güncel kayıttan yeniden alınır
+// (asansörde SMM seçili değilse firmanın SMM firması kullanılır)
+const smmGuncelleniyor = ref(false);
+const smmMesaj = ref('');
+async function smmGuncelle() {
+  const a = asansor.value;
+  if (!a || smmGuncelleniyor.value) return;
+  smmGuncelleniyor.value = true;
+  smmMesaj.value = '';
+  try {
+    let smmId = a.smmFirmaId;
+    if (!smmId) {
+      const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
+      smmId = firmaId ? (await getFirma(firmaId)).smmFirmaId : null;
+    }
+    if (!smmId) { smmMesaj.value = 'Firmada/asansörde SMM firması seçilmemiş.'; return; }
+    const s = (await getSmmFirmalari()).find((x) => x._id === smmId);
+    if (!s) { smmMesaj.value = 'SMM firması havuzda bulunamadı.'; return; }
+    await guncelle({
+      smmFirmaId: s._id, smmYil: s.yil, smmKisaAd: s.kisaAd, smmUnvan: s.unvan, smmAdres: s.adres,
+      smmBuroTescilBelgesi: s.buroTescilBelgesi ?? null,
+      smmMakMuhAdSoyad: s.makMuhAdSoyad, smmMakMuhOdaSicilNo: s.makMuhOdaSicilNo, smmMakMuhTelefon: s.makMuhTelefon,
+      smmMakMuhSmmBelgesi: s.makMuhSmmBelgesi ?? null, smmMakMuhImzaSirkusu: s.makMuhImzaSirkusu ?? null,
+      smmElkMuhAdSoyad: s.elkMuhAdSoyad, smmElkMuhOdaSicilNo: s.elkMuhOdaSicilNo, smmElkMuhTelefon: s.elkMuhTelefon,
+      smmElkMuhSmmBelgesi: s.elkMuhSmmBelgesi ?? null, smmElkMuhImzaSirkusu: s.elkMuhImzaSirkusu ?? null,
+    });
+    smmMesaj.value = 'SMM bilgileri güncellendi.';
+  } catch (e) {
+    smmMesaj.value = e instanceof Error ? e.message : 'Güncellenemedi';
+  } finally {
+    smmGuncelleniyor.value = false;
+  }
+}
+
 const smmSatirlari = computed<[string, string][]>(() => {
   const a = asansor.value;
   if (!a) return [];
+  // Asansörde SMM firması seçilmişse onun kopyası, değilse firma kaydındaki SMM bilgileri
+  const k = (a.smmUnvan || a.smmKisaAd || a.smmFirmaId ? a : (firmaKaydi.value ?? a)) as Pick<Asansor,
+    'smmKisaAd' | 'smmUnvan' | 'smmAdres' | 'smmYil' | 'smmMakMuhAdSoyad' | 'smmMakMuhOdaSicilNo' | 'smmMakMuhTelefon'
+    | 'smmElkMuhAdSoyad' | 'smmElkMuhOdaSicilNo' | 'smmElkMuhTelefon'>;
   const satir: [string, string | null | undefined][] = [
-    ['Kısa Adı', a.smmKisaAd], ['Ünvan', a.smmUnvan], ['Adres', a.smmAdres], ['Yıl', a.smmYil != null ? String(a.smmYil) : ''],
-    ['Makine Müh.', a.smmMakMuhAdSoyad], ['Makine Müh. Sicil', a.smmMakMuhOdaSicilNo], ['Makine Müh. Tel', a.smmMakMuhTelefon],
-    ['Elektrik Müh.', a.smmElkMuhAdSoyad], ['Elektrik Müh. Sicil', a.smmElkMuhOdaSicilNo], ['Elektrik Müh. Tel', a.smmElkMuhTelefon],
+    ['Kısa Adı', k.smmKisaAd], ['Ünvan', k.smmUnvan], ['Adres', k.smmAdres], ['Yıl', k.smmYil != null ? String(k.smmYil) : ''],
+    ['Makine Müh.', k.smmMakMuhAdSoyad], ['Makine Müh. Sicil', k.smmMakMuhOdaSicilNo], ['Makine Müh. Tel', k.smmMakMuhTelefon],
+    ['Elektrik Müh.', k.smmElkMuhAdSoyad], ['Elektrik Müh. Sicil', k.smmElkMuhOdaSicilNo], ['Elektrik Müh. Tel', k.smmElkMuhTelefon],
   ];
   return satir.filter((x): x is [string, string] => !!x[1]);
 });
@@ -1841,7 +1886,14 @@ const onBilgi = computed(() => {
 
           <!-- SMM bilgileri paneli: asansöre seçilen SMM firması ve mühendisleri (salt okunur) -->
           <section class="bg-surface-800 p-3 ring-1 ring-white/5">
-            <h2 class="mb-2 text-xs font-bold uppercase tracking-wide text-ink">SMM Bilgileri</h2>
+            <div class="mb-2 flex items-center justify-between gap-2">
+              <h2 class="text-xs font-bold uppercase tracking-wide text-ink">SMM Bilgileri</h2>
+              <button type="button" :disabled="smmGuncelleniyor" @click="smmGuncelle"
+                class="bg-surface-900 px-2.5 py-1.5 text-[11px] font-semibold text-ink ring-1 ring-white/10 active:bg-[#1a2a20] disabled:opacity-50">
+                {{ smmGuncelleniyor ? 'Güncelleniyor…' : 'Güncelle' }}
+              </button>
+            </div>
+            <p v-if="smmMesaj" class="mb-1.5 text-[11px] text-ink-muted">{{ smmMesaj }}</p>
             <p v-if="!smmSatirlari.length" class="text-xs text-ink-muted">SMM firması seçilmedi.</p>
             <div v-else class="space-y-1">
               <div v-for="[etiket, deger] in smmSatirlari" :key="etiket" class="flex gap-2 text-xs">
