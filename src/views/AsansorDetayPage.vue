@@ -2354,7 +2354,7 @@ const onBilgi = computed(() => {
         ? `${asansor?.kurumEvraklari?.[kurumEvrakSilinecek]?.dosyaAdi || 'Kurum evrakı'}`
         : ''"
       @vazgec="kurumEvrakSilinecek = null" @onayla="kurumEvrakSilOnayla" />
-    <LinkPopup v-if="adminMi" v-model:acik="jsonAcik" :url="jsonUrl" :hata="jsonHata"
+    <LinkPopup v-if="adminMi" v-model:acik="jsonAcik" paylas-gizle :url="jsonUrl" :hata="jsonHata"
     bekleme-metni="Asansör JSON dosyası oluşturuluyor…"
     aciklama="Asansör bilgileri JSON dosyası olarak hazırlandı." />
     <LinkPopup v-model:acik="pdfAcik" :url="pdfUrl" :hata="pdfHata"

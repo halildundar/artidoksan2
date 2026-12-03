@@ -15,6 +15,8 @@ const props = defineProps<{
   // ZIP gibi görüntülenemeyenlerde verilmez, buton çıkmaz
   goruntuleTip?: 'pdf' | 'image';
   goruntuleAd?: string;
+  // Paylaş butonu gizlenir (yalnız Kopyala + İndir kalır)
+  paylasGizle?: boolean;
 }>();
 const acik = defineModel<boolean>('acik', { default: false });
 
@@ -87,7 +89,7 @@ function paylas() {
               class="flex-1 bg-[#2b5c3d] px-3 py-2.5 text-xs font-semibold text-ink ring-1 ring-white/10 active:bg-[#346e4a]">
               {{ kopyalandi ? 'Kopyalandı ✓' : 'Kopyala' }}
             </button>
-            <button type="button" @click="paylas"
+            <button v-if="!paylasGizle" type="button" @click="paylas"
               class="flex-1 bg-surface-800 px-3 py-2.5 text-xs font-semibold text-ink ring-1 ring-white/10 active:bg-[#1a2a20]">
               Paylaş
             </button>

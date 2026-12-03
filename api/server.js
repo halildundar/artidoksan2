@@ -400,6 +400,8 @@ const IZINLI_MIMELER = [
   // Denetim ek projesi ZIP olarak da yüklenebilir (Windows tarayıcıları
   // x-zip-compressed gönderir)
   'application/zip', 'application/x-zip-compressed',
+  // Asansör JSON dışa aktarımı (yalnız admin arayüzünden üretilir)
+  'application/json',
 ];
 
 app.post('/api/upload', upload.single('dosya'), async (req, res) => {
@@ -407,7 +409,7 @@ app.post('/api/upload', upload.single('dosya'), async (req, res) => {
     const dosya = req.file;
     if (!dosya) return res.status(400).json({ message: 'Dosya gerekli' });
     if (!IZINLI_MIMELER.includes(dosya.mimetype)) {
-      return res.status(400).json({ message: 'Desteklenmeyen dosya türü (PNG/JPEG/WebP/PDF/ZIP)' });
+      return res.status(400).json({ message: 'Desteklenmeyen dosya türü (PNG/JPEG/WebP/PDF/ZIP/JSON)' });
     }
     // multer originalname'i latin1 okur — Türkçe karakterler için düzeltilir
     const dosyaAdi = Buffer.from(dosya.originalname, 'latin1').toString('utf8');
