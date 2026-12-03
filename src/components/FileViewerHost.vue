@@ -108,18 +108,29 @@ function onKeydown(e: KeyboardEvent) {
 // PDF: pinch sırasında ucuz bir CSS önizleme ölçeği uygulanır, parmaklar kalkınca gerçek
 // ölçek işlenip sayfalar bir kez yeniden çizilir; tek parmak gezinme stage scroll'uyla doğaldır.
 const imgOffset = ref({ x: 0, y: 0 });
+const imgEl = ref<HTMLImageElement | null>(null);
+const pdfIcEl = ref<HTMLElement | null>(null);
 const pdfPinchPreview = ref(1);
+// PDF önizleme ölçeğinin merkezi: pinch başladığı andaki parmak ortası (.file-viewer__pdf'e göre)
+const pdfPinchOrigin = ref({ x: 0, y: 0 });
 const etkilesimde = ref(false); // pinch/sürükleme sırasında transition kapatılır
-let pinch: { startDist: number; startScale: number } | null = null;
+let pinch: { startDist: number; startScale: number; oncekiF: { x: number; y: number } } | null = null;
 let surukle: { sx: number; sy: number; sl: number; st: number; ox: number; oy: number; hareket: boolean } | null = null;
 
 const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 const dokunusMesafesi = (t: TouchList) =>
   Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+const dokunusOrta = (t: TouchList) =>
+  ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 });
 
 function stageTouchStart(e: TouchEvent) {
   if (e.touches.length === 2) {
-    pinch = { startDist: dokunusMesafesi(e.touches), startScale: scale.value };
+    const orta = dokunusOrta(e.touches);
+    pinch = { startDist: dokunusMesafesi(e.touches), startScale: scale.value, oncekiF: orta };
+    if (file.value?.type === 'pdf' && pdfIcEl.value) {
+      const r = pdfIcEl.value.getBoundingClientRect();
+      pdfPinchOrigin.value = { x: orta.x - r.left, y: orta.y - r.top };
+    }
     etkilesimde.value = true;
   } else if (e.touches.length === 1 && file.value?.type === 'image' && scale.value > 1) {
     surukle = {
@@ -133,9 +144,32 @@ function stageTouchStart(e: TouchEvent) {
 function stageTouchMove(e: TouchEvent) {
   if (pinch && e.touches.length === 2) {
     e.preventDefault();
+    const orta = dokunusOrta(e.touches);
     const hedef = clampScale(pinch.startScale * (dokunusMesafesi(e.touches) / pinch.startDist));
-    if (file.value?.type === 'pdf') pdfPinchPreview.value = hedef / (scale.value || 1);
-    else scale.value = hedef;
+    if (file.value?.type === 'pdf') {
+      // Önizleme ölçeği parmakların İLK ortası merkezli büyür; parmaklar birlikte
+      // kayarsa içerik scroll ile taşınır — odak parmak altında kalır
+      pdfPinchPreview.value = hedef / (scale.value || 1);
+      if (stageEl.value) {
+        stageEl.value.scrollLeft -= orta.x - pinch.oncekiF.x;
+        stageEl.value.scrollTop -= orta.y - pinch.oncekiF.y;
+      }
+    } else if (file.value?.type === 'image' && imgEl.value) {
+      // Odak (parmak ortası) sabit kalır: ölçek görüntü merkezine göre uygulandığından
+      // odak-merkez farkı ölçek oranıyla telafi edilir; parmak ortası kayması da eklenir
+      const r = imgEl.value.getBoundingClientRect();
+      const cX = (r.left + r.right) / 2;
+      const cY = (r.top + r.bottom) / 2;
+      const eski = scale.value || 1;
+      imgOffset.value = {
+        x: imgOffset.value.x + (orta.x - pinch.oncekiF.x) + (1 - hedef / eski) * (orta.x - cX),
+        y: imgOffset.value.y + (orta.y - pinch.oncekiF.y) + (1 - hedef / eski) * (orta.y - cY),
+      };
+      scale.value = hedef;
+    } else {
+      scale.value = hedef; // video: merkezden ölçek yeterli
+    }
+    pinch.oncekiF = orta;
   } else if (surukle && e.touches.length === 1) {
     e.preventDefault();
     surukle.hareket = true;
@@ -153,12 +187,14 @@ function stageTouchEnd(e: TouchEvent) {
       const oran = pdfPinchPreview.value;
       scale.value = clampScale(scale.value * oran); // watcher sayfaları yeniden çizer
       pdfPinchPreview.value = 1;
-      // Görünen merkez yaklaşık korunur (yeniden çizim canvas boyutlarını oranla büyütür)
+      // Son parmak ortası (odak) ekranda SABİT kalır: içerik oranla büyüyünce
+      // scroll, odağın altındaki nokta yerinde kalacak şekilde ayarlanır
       if (sahne && oran !== 1) {
-        const cx = sahne.clientWidth / 2;
-        const cy = sahne.clientHeight / 2;
-        sahne.scrollLeft = (sahne.scrollLeft + cx) * oran - cx;
-        sahne.scrollTop = (sahne.scrollTop + cy) * oran - cy;
+        const sr = sahne.getBoundingClientRect();
+        const fx = pinch.oncekiF.x - sr.left;
+        const fy = pinch.oncekiF.y - sr.top;
+        sahne.scrollLeft = (sahne.scrollLeft + fx) * oran - fx;
+        sahne.scrollTop = (sahne.scrollTop + fy) * oran - fy;
       }
     }
     pinch = null;
@@ -299,6 +335,7 @@ watch(isOpen, async (open) => {
         @pointerup="stagePointerUpWrapped" @pointercancel="stagePointerUp">
         <img
           v-if="file.type === 'image'"
+          ref="imgEl"
           :src="file.url"
           :alt="downloadName"
           class="file-viewer__media file-viewer__media--image"
@@ -322,8 +359,10 @@ watch(isOpen, async (open) => {
             {{ pdfError }}
             <a :href="file.downloadUrl ?? file.url" target="_blank" rel="noopener" class="file-viewer__status-link">İndirmeyi dene</a>
           </div>
-          <div v-else class="file-viewer__pdf"
-            :style="pdfPinchPreview !== 1 ? { transform: `scale(${pdfPinchPreview})`, transformOrigin: '50% 0' } : undefined">
+          <div v-else ref="pdfIcEl" class="file-viewer__pdf"
+            :style="pdfPinchPreview !== 1
+              ? { transform: `scale(${pdfPinchPreview})`, transformOrigin: `${pdfPinchOrigin.x}px ${pdfPinchOrigin.y}px` }
+              : undefined">
             <canvas
               v-for="i in pdfPageCount"
               :key="i"
@@ -468,7 +507,10 @@ watch(isOpen, async (open) => {
 }
 
 .file-viewer__pdf-wrap {
-  width: 100%;
+  /* Sayfa sahneden genişse sarmal, içerik genişliğine büyür: sol kenar da
+  kaydırılarak erişilebilir kalır (salt ortalama sol taşmayı kırpıyordu) */
+  width: max-content;
+  min-width: 100%;
   min-height: 100%;
 }
 
