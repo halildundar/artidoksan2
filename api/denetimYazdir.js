@@ -194,14 +194,14 @@ const riskSecimleri = (asansor, gruplar = ['dip', 'ust', 'makine', 'kapi']) => {
 // `kosul` tanımlı kalem yalnız koşul sağlanınca listelenir/yazdırılır
 const kalemAktif = (k, baglam) => !k.kosul || k.kosul(baglam);
 // Modul B: Tip Projeler alanında seçilen Certificate Annex formları (ce-td-temp1), seçim sırasıyla,
-// "Type Projects Calculations and Constructions" (9.3) kaleminden sonra ek kalemler (9.3.n) olarak listelenir
+// 14.n numarasıyla LİSTENİN SONUNDA yer alır (kullanıcı kararı, 3 Ara 2026; eskiden 9.3.n idi)
 function annexKalemleri(baglam) {
   if (ceModulKodu(baglam.denetim.modul) !== 'B') return [];
   const secenekler = new Map((baglam.annexler ?? []).map((a) => [a.etiket, a]));
   return (baglam.denetim.certificateAnnexler ?? [])
     .filter((etiket) => secenekler.has(etiket))
     .map((etiket, i) => ({
-      no: `9.3.${i + 1}`,
+      no: `14.${i + 1}`,
       kod: `certificate-annex-${i + 1}`,
       ad: `Certificate Annex For Modul B (${etiket})`,
       tip: 'sablon',
@@ -235,8 +235,9 @@ const aktifKalemler = (baglam) => {
   for (const k of DENETIM_G_KALEMLERI) {
     if (k.kod === 'sc-ucm') { sonuc.push(...ucmKalemleri(baglam.asansor)); continue; }
     if (kalemAktif(k, baglam)) sonuc.push(k);
-    if (k.kod === 'type-projects') sonuc.push(...annexKalemleri(baglam));
   }
+  // Certificate Annex formları (14.n) listenin EN ALTINDA
+  sonuc.push(...annexKalemleri(baglam));
   return sonuc;
 };
 
