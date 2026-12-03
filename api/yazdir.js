@@ -1013,19 +1013,28 @@ export async function topluPdfCevir(docxYollari, cikti, slot, ilerleme) {
       }
     }
   };
+  // Belgeler LibreOffice'e KÜÇÜK GRUPLAR halinde verilir: tek çağrıda tüm liste
+  // verilince süreç belge sayısıyla şişip 512 MB'lık canlı instance'ı aşıyordu;
+  // her grupta LibreOffice temiz başlar (profil sıcak, açılış ~2-3 sn)
+  const GRUP = Math.max(1, Number(process.env.YAZDIR_LO_GRUP) || 4);
   const zamanlayici = setInterval(() => tara(false).catch(() => {}), 700);
   try {
-    await execFileAsync(
-      LIBREOFFICE_PATH,
-      [
-        `-env:UserInstallation=${profilUrl}`,
-        '--headless', '--norestore', '--nolockcheck', '--nofirststartwizard', '--nodefault', '--nologo',
-        '--convert-to', 'pdf', '--outdir', cikti, ...docxYollari,
-      ],
-      { timeout: Math.min(600_000, 90_000 + 30_000 * docxYollari.length) }
-    );
-  } catch (err) {
-    console.error('[yazdir] toplu PDF dönüşümü kısmen başarısız:', err.message);
+    for (let b = 0; b < docxYollari.length; b += GRUP) {
+      const grup = docxYollari.slice(b, b + GRUP);
+      try {
+        await execFileAsync(
+          LIBREOFFICE_PATH,
+          [
+            `-env:UserInstallation=${profilUrl}`,
+            '--headless', '--norestore', '--nolockcheck', '--nofirststartwizard', '--nodefault', '--nologo',
+            '--convert-to', 'pdf', '--outdir', cikti, ...grup,
+          ],
+          { timeout: Math.min(600_000, 90_000 + 30_000 * grup.length) }
+        );
+      } catch (err) {
+        console.error('[yazdir] toplu PDF dönüşümü kısmen başarısız:', err.message);
+      }
+    }
   } finally {
     clearInterval(zamanlayici);
   }

@@ -16,10 +16,13 @@ RUN npm install --omit=dev
 COPY api/ ./
 COPY templates/ /app/templates/
 
+# NODE_OPTIONS: 512 MB'lık instance'ta Node yığıtı sınırlanır (GC agresifleşir,
+# RSS tabanı düşük kalır) — kalan bellek LibreOffice dönüşümlerine kalsın
 ENV NODE_ENV=production \
     LIBREOFFICE_PATH=soffice \
     SAL_USE_VCLPLUGIN=svp \
     YAZDIR_PARALEL=1 \
+    NODE_OPTIONS=--max-old-space-size=224 \
     TEMPLATES_DIR=/app/templates
 
 EXPOSE 3000
