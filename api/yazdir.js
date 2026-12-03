@@ -993,60 +993,53 @@ async function kalemUret(tescilId, kod, slot, { zorla, ctx }) {
 // (açılış maliyeti bir kez ödenir). LibreOffice dosyaları verilen sırayla
 // işler: i. PDF, (i+1). PDF göründüğünde tamamlanmıştır; ilerleme(i) bu
 // anda çağrılır. Çevrilemeyen belge için null döner (çağıran tek tek dener).
-export async function topluPdfCevir(docxBufferlari, slot, ilerleme) {
-  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yazdir-toplu-'));
-  const cikti = path.join(tmpDir, 'cikti');
+// Toplu dönüşüm DOSYA YOLLARIYLA çalışır: çağıran DOCX'leri kendi geçici klasörüne
+// 000.docx, 001.docx… adlarıyla yazar; PDF'ler cikti klasörüne üretilir ve YOL olarak
+// döner (bozuk/eksik olan null). Belgeler bellekte birikmez — eski buffer dizileri
+// canlıdaki 512 MB sınırını aşıyordu; geçici klasörü çağıran temizler.
+export async function topluPdfCevir(docxYollari, cikti, slot, ilerleme) {
   const ad = (i) => String(i).padStart(3, '0');
-  try {
-    await fs.mkdir(cikti);
-    const girdiler = [];
-    for (let i = 0; i < docxBufferlari.length; i++) {
-      const yol = path.join(tmpDir, `${ad(i)}.docx`);
-      await fs.writeFile(yol, docxBufferlari[i]);
-      girdiler.push(yol);
-    }
-    const profilUrl = pathToFileURL(path.join(os.tmpdir(), `yazdir-lo-profil-${slot}`)).href;
+  await fs.mkdir(cikti, { recursive: true });
+  const profilUrl = pathToFileURL(path.join(os.tmpdir(), `yazdir-lo-profil-${slot}`)).href;
 
-    const bildirilen = new Set();
-    const tara = async (bitti) => {
-      const adlar = new Set((await fs.readdir(cikti).catch(() => [])).filter((a) => a.endsWith('.pdf')));
-      for (let i = 0; i < docxBufferlari.length; i++) {
-        if (bildirilen.has(i) || !adlar.has(`${ad(i)}.pdf`)) continue;
-        if (bitti || adlar.has(`${ad(i + 1)}.pdf`)) {
-          bildirilen.add(i);
-          ilerleme(i);
-        }
+  const bildirilen = new Set();
+  const tara = async (bitti) => {
+    const adlar = new Set((await fs.readdir(cikti).catch(() => [])).filter((a) => a.endsWith('.pdf')));
+    for (let i = 0; i < docxYollari.length; i++) {
+      if (bildirilen.has(i) || !adlar.has(`${ad(i)}.pdf`)) continue;
+      if (bitti || adlar.has(`${ad(i + 1)}.pdf`)) {
+        bildirilen.add(i);
+        ilerleme(i);
       }
-    };
-    const zamanlayici = setInterval(() => tara(false).catch(() => {}), 700);
-    try {
-      await execFileAsync(
-        LIBREOFFICE_PATH,
-        [
-          `-env:UserInstallation=${profilUrl}`,
-          '--headless', '--norestore', '--nolockcheck', '--nofirststartwizard', '--nodefault', '--nologo',
-          '--convert-to', 'pdf', '--outdir', cikti, ...girdiler,
-        ],
-        { timeout: Math.min(600_000, 90_000 + 30_000 * docxBufferlari.length) }
-      );
-    } catch (err) {
-      console.error('[yazdir] toplu PDF dönüşümü kısmen başarısız:', err.message);
-    } finally {
-      clearInterval(zamanlayici);
     }
-    await tara(true);
-
-    const sonuc = [];
-    for (let i = 0; i < docxBufferlari.length; i++) {
-      const pdf = await fs.readFile(path.join(cikti, `${ad(i)}.pdf`)).catch(() => null);
-      // Yarım yazılmış (çöken çeviri) PDF'i ele: dosya sonu işareti olmalı
-      const saglam = pdf && pdf.subarray(Math.max(0, pdf.length - 1024)).includes('%%EOF');
-      sonuc.push(saglam ? pdf : null);
-    }
-    return sonuc;
+  };
+  const zamanlayici = setInterval(() => tara(false).catch(() => {}), 700);
+  try {
+    await execFileAsync(
+      LIBREOFFICE_PATH,
+      [
+        `-env:UserInstallation=${profilUrl}`,
+        '--headless', '--norestore', '--nolockcheck', '--nofirststartwizard', '--nodefault', '--nologo',
+        '--convert-to', 'pdf', '--outdir', cikti, ...docxYollari,
+      ],
+      { timeout: Math.min(600_000, 90_000 + 30_000 * docxYollari.length) }
+    );
+  } catch (err) {
+    console.error('[yazdir] toplu PDF dönüşümü kısmen başarısız:', err.message);
   } finally {
-    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+    clearInterval(zamanlayici);
   }
+  await tara(true);
+
+  const sonuc = [];
+  for (let i = 0; i < docxYollari.length; i++) {
+    const yol = path.join(cikti, `${path.basename(docxYollari[i], '.docx')}.pdf`);
+    // Yarım yazılmış (çöken çeviri) PDF'i ele: dosya sonu işareti olmalı
+    const pdf = await fs.readFile(yol).catch(() => null);
+    const saglam = pdf && pdf.subarray(Math.max(0, pdf.length - 1024)).includes('%%EOF');
+    sonuc.push(saglam ? yol : null);
+  }
+  return sonuc;
 }
 
 // Toplu yazdırma (tek görev): 1) tüm Word dosyaları doldurulur, 2) LibreOffice
@@ -1059,64 +1052,67 @@ async function topluUret(tescilId, slot, { ctx }) {
   const mevcutlar = new Map((tescil.uretilenBelgeler ?? []).map((u) => [u.sablonKodu, u]));
 
   ctx.faz('hazirlaniyor');
-  const hazirlar = [];
-  for (const kalem of await etkinKalemler(baglam, (k) => k.tip === 'sablon')) {
-    if (ctx.iptalMi()) return ctx.iptalEt();
-    ctx.durum(kalem.kod, 'uretiliyor');
-    try {
-      const h = await kalemHazirla(kalem, baglam, veri);
-      const yol = h.yol;
-      await fs.access(yol).catch(() => {
-        throw new Error(`Şablon dosyası bulunamadı: ${path.relative(TEMPLATES_DIR, yol)}`);
-      });
-      const ozet = await kaynakOzeti(yol, h.veri, firma);
-      const mevcut = mevcutlar.get(kalem.kod);
-      if (mevcut?.kaynakOzeti === ozet && mevcut.docx?.dosyaAnahtari && mevcut.pdf?.dosyaAnahtari) {
-        ctx.durum(kalem.kod, 'guncel');
-        continue;
-      }
-      const docxBuffer = await sablonDoldur(yol, { ...h.veri }, firma, h.secenek);
-      hazirlar.push({ kalem, ozet, docxBuffer });
-      ctx.durum(kalem.kod, 'hazir');
-    } catch (err) {
-      ctx.durum(kalem.kod, 'hata', err.message);
-    }
-  }
-  if (!hazirlar.length) return { durum: 'guncel' };
-  if (ctx.iptalMi()) return ctx.iptalEt();
-
-  ctx.faz('cevriliyor');
-  const pdfler = await topluPdfCevir(
-    hazirlar.map((h) => h.docxBuffer),
-    slot,
-    (i) => ctx.durum(hazirlar[i].kalem.kod, 'cevrildi')
-  );
-  // Toplu çağrıda çevrilemeyen belge tek tek yeniden denenir
-  for (let i = 0; i < hazirlar.length; i++) {
-    if (pdfler[i]) continue;
-    try {
-      pdfler[i] = await convertDocxToPdf(hazirlar[i].docxBuffer, slot);
-      ctx.durum(hazirlar[i].kalem.kod, 'cevrildi');
-    } catch (err) {
-      ctx.durum(hazirlar[i].kalem.kod, 'hata', err.message);
-    }
-  }
-
-  ctx.faz('kaydediliyor');
-  const kaydedilecek = hazirlar.map((h, i) => ({ h, pdf: pdfler[i] })).filter((x) => x.pdf);
-  for (let i = 0; i < kaydedilecek.length; i += 3) {
-    await Promise.all(
-      kaydedilecek.slice(i, i + 3).map(async ({ h, pdf }) => {
-        try {
-          await belgeKaydet(tescilId, h.kalem, h.ozet, h.docxBuffer, pdf);
-          ctx.durum(h.kalem.kod, 'tamam');
-        } catch (err) {
-          ctx.durum(h.kalem.kod, 'hata', err.message);
+  // Doldurulan DOCX'ler bellekte BİRİKTİRİLMEZ, geçici klasöre yazılır; kaydetme
+  // aşamasında tek tek geri okunur (canlıda 512 MB bellek sınırı aşılıyordu)
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yazdir-toplu-'));
+  try {
+    const hazirlar = [];
+    for (const kalem of await etkinKalemler(baglam, (k) => k.tip === 'sablon')) {
+      if (ctx.iptalMi()) return ctx.iptalEt();
+      ctx.durum(kalem.kod, 'uretiliyor');
+      try {
+        const h = await kalemHazirla(kalem, baglam, veri);
+        const yol = h.yol;
+        await fs.access(yol).catch(() => {
+          throw new Error(`Şablon dosyası bulunamadı: ${path.relative(TEMPLATES_DIR, yol)}`);
+        });
+        const ozet = await kaynakOzeti(yol, h.veri, firma);
+        const mevcut = mevcutlar.get(kalem.kod);
+        if (mevcut?.kaynakOzeti === ozet && mevcut.docx?.dosyaAnahtari && mevcut.pdf?.dosyaAnahtari) {
+          ctx.durum(kalem.kod, 'guncel');
+          continue;
         }
-      })
+        const docxBuffer = await sablonDoldur(yol, { ...h.veri }, firma, h.secenek);
+        const docxYolu = path.join(tmpDir, `${String(hazirlar.length).padStart(3, '0')}.docx`);
+        await fs.writeFile(docxYolu, docxBuffer);
+        hazirlar.push({ kalem, ozet, docxYolu });
+        ctx.durum(kalem.kod, 'hazir');
+      } catch (err) {
+        ctx.durum(kalem.kod, 'hata', err.message);
+      }
+    }
+    if (!hazirlar.length) return { durum: 'guncel' };
+    if (ctx.iptalMi()) return ctx.iptalEt();
+
+    ctx.faz('cevriliyor');
+    const pdfYollari = await topluPdfCevir(
+      hazirlar.map((h) => h.docxYolu),
+      path.join(tmpDir, 'cikti'),
+      slot,
+      (i) => ctx.durum(hazirlar[i].kalem.kod, 'cevrildi')
     );
+
+    ctx.faz('kaydediliyor');
+    // Belgeler TEK TEK okunup kaydedilir; çevrilemeyen tek tek yeniden denenir
+    for (let i = 0; i < hazirlar.length; i++) {
+      const h = hazirlar[i];
+      try {
+        const docxBuffer = await fs.readFile(h.docxYolu);
+        let pdf = pdfYollari[i] ? await fs.readFile(pdfYollari[i]) : null;
+        if (!pdf) {
+          pdf = await convertDocxToPdf(docxBuffer, slot);
+          ctx.durum(h.kalem.kod, 'cevrildi');
+        }
+        await belgeKaydet(tescilId, h.kalem, h.ozet, docxBuffer, pdf);
+        ctx.durum(h.kalem.kod, 'tamam');
+      } catch (err) {
+        ctx.durum(h.kalem.kod, 'hata', err.message);
+      }
+    }
+    return { durum: 'uretildi' };
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
-  return { durum: 'uretildi' };
 }
 
 const calistir = (tescilId) => (kod, slot, secenek) =>
