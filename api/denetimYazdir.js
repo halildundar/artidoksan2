@@ -826,7 +826,18 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
     if (kalem?.riskGrup) return riskXmlYama(xml);
     if (kalem?.kod === 'photo') return fotoXmlYama(xml, asansor);
     const yamali = icindekilerSayfaKirilimi(wordSayfaKirilimlari(hucreIciKonumlariDuzelt(birlesikSatirlariTekle(bosDolguTablolariniKaldir(checklistYamasi(xml))))));
-    if (kalem?.kod === 'module-g-certificate') return bosParagraflariKucult(yamali);
+    if (kalem?.kod === 'module-g-certificate') {
+      // BUFFERS hücresindeki kullanılmayan tampon yer tutucu satırları ({kab_tamp_1_*}…)
+      // kaldırılır: yalnız boşluk basan bu satırlar COUNTERWEIGHT satırını hücrenin
+      // altına itiyor, LibreOffice sabit satır yüksekliğinde keserek PDF'e basmıyordu
+      let x = bosParagraflariKucult(yamali);
+      const adet = (slot) => (asansor?.guvenlikAksamlari ?? []).filter((s) => s.slot === slot).length;
+      for (const [onEk, slot] of [['kab_tamp', 'kabin_tamponu'], ['kar_tamp', 'karsi_agirlik_tamponu']]) {
+        const n = adet(slot);
+        for (let i = 1; i <= 3; i++) if (n <= i) x = paragrafiDegistir(x, `{${onEk}_${i}_marka}`, null);
+      }
+      return x;
+    }
     if (kalem?.kod === 'contract') return contractModulYamasi(yamali, ceModulKodu(denetim.modul));
     if (kalem?.kod === 'deviation-report') return uzunSatirlariEsnet(yamali);
     if (kalem?.kod === 'application-form') return basvuruBosParagraflariniKaldir(yamali, 'I declare that:');
