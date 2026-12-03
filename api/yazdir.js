@@ -241,7 +241,7 @@ export async function sablonVerisi({ tescil, firma, asansor }) {
   // Seçili tüm Modül B belgeleri: "belge no – NB<nobo>" (Modül E sertifikasında AB tip inceleme sertifikası alanı)
   const bCeler = celer.filter((ce) => ceModulKodu(ce.modul) === 'B' && bos(ce.belgeNo));
   const bCeKurumlari = await Promise.all(bCeler.map((ce) => onayliKurumBul(ce.kurum)));
-  const bBelgeNolari = bCeler.map((ce, i) => [bos(ce.belgeNo), bCeKurumlari[i]?.nobo ? `NB${bCeKurumlari[i].nobo}` : ''].filter(Boolean).join(' – ')).join(', ');
+  const bBelgeNolari = bCeler.map((ce, i) => [bos(ce.belgeNo), bCeKurumlari[i]?.nobo ? `NB${bCeKurumlari[i].nobo}` : ''].filter(Boolean).join(' – ')).join('\n');
   const modulMetin = MODUL_METIN[anaModul] ?? { annex: '', name: '', nameEn: '' };
 
   const hizReg = aksamGrubu(asansor, ['hiz_regulatoru']);
