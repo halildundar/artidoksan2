@@ -1,4 +1,5 @@
 import type { Asansor } from '@/services/asansorService';
+import type { Firma } from '@/services/firmaService';
 
 // Asansör bilgilerini hesap/çizim programlarının okuduğu JSON şemasına döker
 // (ornek_630kg_1ms.json biçimi). Uzunluklar mm, kütleler kg. Sistemde karşılığı
@@ -13,13 +14,34 @@ const PANEL: Record<string, string> = { paslanmaz: 'Paslanmaz', cam: 'Cam' };
 const FREN: Record<string, string> = { 'kabin-alti': 'Kabin Altı', 'kabin-ustu': 'Kabin Üstü' };
 const et = (h: Record<string, string>, v: string | null | undefined) => (v ? (h[v] ?? v) : '');
 
-export function asansorJson(a: Asansor) {
+export function asansorJson(a: Asansor, firma: Firma | null = null) {
+  // SMM bilgileri asansörde seçim anındaki kopya olarak durur; yoksa firmadaki kopya kullanılır
+  const smm = (k: 'Unvan' | 'Adres' | 'MakMuhAdSoyad' | 'MakMuhOdaSicilNo' | 'ElkMuhAdSoyad' | 'ElkMuhOdaSicilNo') =>
+    s((a as unknown as Record<string, string>)[`smm${k}`] || (firma as unknown as Record<string, string> | null)?.[`smm${k}`]);
   const blok = a.agirlikBloklari ?? [];
   const blokAdet = blok.reduce((t, b) => t + (b.adet || 0), 0);
   const askiOrani = a.askiTipi ? Number(a.askiTipi.split(':')[0]) : null;
   const kapiYuk = a.giris1KapiYukseklik;
   return {
     _aciklama: `${s(a.seriNo) || 'Asansör'}: ${a.beyanYuku ?? '?'} kg / ${a.kisiSayisi ?? '?'} kişi / ${a.hiz ?? '?'} m/s. Uzunluklar mm, kütleler kg.`,
+    smm: {
+      unvan: smm('Unvan'),
+      adres: smm('Adres'),
+      telefon: null,
+      faks: null,
+      mak_muh: smm('MakMuhAdSoyad'),
+      mak_muh_sicil: smm('MakMuhOdaSicilNo'),
+      mak_muh_smm_no: null,
+      elk_muh: smm('ElkMuhAdSoyad'),
+      elk_muh_sicil: smm('ElkMuhOdaSicilNo'),
+      elk_muh_smm_no: null,
+    },
+    firma: {
+      unvan: s(firma?.unvan || firma?.ad),
+      adres: s(firma?.adres),
+      vergi_dairesi: s(firma?.vergiDairesi),
+      vergi_no: s(firma?.vergiNo),
+    },
     proje: {
       seri_no: s(a.seriNo),
       ruhsat_no: s(a.yapiRuhsatNo),
@@ -30,6 +52,12 @@ export function asansorJson(a: Asansor) {
       mahalle: s(a.mahalle),
       ada_parsel: [a.ada, a.parsel].filter(Boolean).join('/'),
       adres: s(a.adres),
+      muteahhit_adres: null,
+      muteahhit_vergi_dairesi: null,
+      muteahhit_vergi_no: null,
+      yapi_sahibi_adres: null,
+      yapi_sahibi_vergi_dairesi: null,
+      yapi_sahibi_vergi_no: null,
     },
     teknik: {
       tahrik: a.tahrikTipi === 'hidrolik' ? 'Hidrolik' : a.tahrikTipi === 'elektrikli' ? 'Elektrikli' : '',

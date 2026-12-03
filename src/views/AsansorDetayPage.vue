@@ -197,6 +197,17 @@ function geri() {
   router.back();
 }
 
+const smmSatirlari = computed<[string, string][]>(() => {
+  const a = asansor.value;
+  if (!a) return [];
+  const satir: [string, string | null | undefined][] = [
+    ['Kısa Adı', a.smmKisaAd], ['Ünvan', a.smmUnvan], ['Adres', a.smmAdres], ['Yıl', a.smmYil != null ? String(a.smmYil) : ''],
+    ['Makine Müh.', a.smmMakMuhAdSoyad], ['Makine Müh. Sicil', a.smmMakMuhOdaSicilNo], ['Makine Müh. Tel', a.smmMakMuhTelefon],
+    ['Elektrik Müh.', a.smmElkMuhAdSoyad], ['Elektrik Müh. Sicil', a.smmElkMuhOdaSicilNo], ['Elektrik Müh. Tel', a.smmElkMuhTelefon],
+  ];
+  return satir.filter((x): x is [string, string] => !!x[1]);
+});
+
 const firmaAdi = computed(() => {
   const f = asansor.value?.firmaId;
   return typeof f === 'object' && f ? f.ad : '';
@@ -1826,6 +1837,18 @@ const onBilgi = computed(() => {
                 Yapı ruhsatı eklenmedi
               </p>
             </template>
+          </section>
+
+          <!-- SMM bilgileri paneli: asansöre seçilen SMM firması ve mühendisleri (salt okunur) -->
+          <section class="bg-surface-800 p-3 ring-1 ring-white/5">
+            <h2 class="mb-2 text-xs font-bold uppercase tracking-wide text-ink">SMM Bilgileri</h2>
+            <p v-if="!smmSatirlari.length" class="text-xs text-ink-muted">SMM firması seçilmedi.</p>
+            <div v-else class="space-y-1">
+              <div v-for="[etiket, deger] in smmSatirlari" :key="etiket" class="flex gap-2 text-xs">
+                <span class="w-28 shrink-0 text-ink-muted">{{ etiket }}</span>
+                <span class="min-w-0 flex-1 break-words font-medium text-ink">{{ deger }}</span>
+              </div>
+            </div>
           </section>
 
           <!-- Asansör projesi: bir kez yüklenir, tescil ve denetim sayfalarında görüntülenir -->

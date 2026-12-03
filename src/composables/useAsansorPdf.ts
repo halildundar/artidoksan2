@@ -26,7 +26,9 @@ export function useAsansorPdf() {
     jsonHata.value = '';
     try {
       const ad = `Asansor-${(a.seriNo || a.yapiRuhsatNo || 'Bilgileri').replace(/[\/:*?"<>|\s]+/g, '-')}.json`;
-      const icerik = JSON.stringify(asansorJson(a), null, 2);
+      const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
+      const firma = firmaId ? await getFirma(firmaId).catch(() => null) : null;
+      const icerik = JSON.stringify(asansorJson(a, firma), null, 2);
       const slot = await uploadDosya(new File([icerik], ad, { type: 'application/json' }));
       const linkler = await createDosyaLinkleri([slot], true);
       jsonUrl.value = linkler[slot.dosyaAnahtari];
