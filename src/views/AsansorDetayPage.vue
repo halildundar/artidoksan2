@@ -882,6 +882,8 @@ const kabinAcik = ref(false);
 const kabinGenislikL = ref<Num>(null);
 const kabinDerinlikL = ref<Num>(null);
 const kabinYukseklikL = ref<Num>(null);
+const kapiKenarSolL = ref<Num>(null);
+const kapiKenarSagL = ref<Num>(null);
 const kabinIciAydinlatmaL = ref<Num>(null);
 const kabinGirisTipiL = ref<string | null>(null);
 const kabinPanelMalzemesiL = ref<'paslanmaz' | 'cam' | null>(null);
@@ -1041,6 +1043,8 @@ function bolumAc(bolum: Bolum) {
     kabinGenislikL.value = a.kabinGenislik ?? 1350;
     kabinDerinlikL.value = a.kabinDerinlik ?? 1350;
     kabinYukseklikL.value = a.kabinYukseklik ?? 2200;
+    kapiKenarSolL.value = a.kabinKapiKenarSolMesafe ?? null;
+    kapiKenarSagL.value = a.kabinKapiKenarSagMesafe ?? null;
     kabinIciAydinlatmaL.value = a.kabinIciAydinlatma ?? null;
     kabinGirisTipiL.value = a.kabinGirisTipi ?? 'tek';
     kabinPanelMalzemesiL.value = a.kabinPanelMalzemesi ?? 'paslanmaz';
@@ -1194,6 +1198,8 @@ watch(kabinAcik, (acik, onceki) => {
     kabinGenislik: sayi(kabinGenislikL.value),
     kabinDerinlik: sayi(kabinDerinlikL.value),
     kabinYukseklik: sayi(kabinYukseklikL.value),
+    kabinKapiKenarSolMesafe: sayi(kapiKenarSolL.value),
+    kabinKapiKenarSagMesafe: sayi(kapiKenarSagL.value),
     kabinIciAydinlatma: sayi(kabinIciAydinlatmaL.value),
     kabinGirisTipi: (kabinGirisTipiL.value as 'tek' | 'cift' | null) ?? 'tek',
     kabinPanelMalzemesi: kabinPanelMalzemesiL.value,
@@ -2296,6 +2302,7 @@ const onBilgi = computed(() => {
     <KabinOlculeriModal v-model:open="kabinAcik" @iptal="iptalEdildi = true"
       v-model:kabin-genislik="kabinGenislikL"
       v-model:kabin-derinlik="kabinDerinlikL" v-model:kabin-yukseklik="kabinYukseklikL"
+      v-model:kapi-kenar-sol="kapiKenarSolL" v-model:kapi-kenar-sag="kapiKenarSagL"
       v-model:kabin-ici-aydinlatma="kabinIciAydinlatmaL"
       v-model:giris-tipi="kabinGirisTipiL" v-model:panel-malzemesi="kabinPanelMalzemesiL"
       v-model:cam-belgesi="kabinCamBelgesiL" v-model:fotolar="kabinFotolariL" />

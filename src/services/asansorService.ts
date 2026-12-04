@@ -74,6 +74,9 @@ export interface Asansor {
   kabinGenislik: number | null;
   kabinDerinlik: number | null;
   kabinYukseklik: number | null;
+  // Kabin kapısı kenar mesafeleri (mm)
+  kabinKapiKenarSolMesafe: number | null;
+  kabinKapiKenarSagMesafe: number | null;
   halatAdet: number | null;
   halatTipi: string;
   tahrikKasnakCapi: number | null;

@@ -18,6 +18,8 @@ const kabinGenislik = defineModel<Num>('kabinGenislik', { default: null });
 const kabinDerinlik = defineModel<Num>('kabinDerinlik', { default: null });
 const kabinIciAydinlatma = defineModel<Num>('kabinIciAydinlatma', { default: null });
 const kabinYukseklik = defineModel<Num>('kabinYukseklik', { default: null });
+const kapiKenarSol = defineModel<Num>('kapiKenarSol', { default: null });
+const kapiKenarSag = defineModel<Num>('kapiKenarSag', { default: null });
 // Kabin giriş tipi ('tek' | 'cift') — popup'ın en altındaki seçim.
 const girisTipi = defineModel<string | null>('girisTipi', { default: null });
 // Kabin paneli malzemesi; cam seçilirse cam belgesi yüklenir + montaj fotoğrafları.
@@ -290,6 +292,20 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentMoused
         <label class="block space-y-0.5">
           <span class="text-xs font-medium text-ink-muted">Kabin Yüksekliği (mm)</span>
           <input v-model.number="kabinYukseklik" type="text" inputmode="numeric" placeholder="mm"
+            class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
+        </label>
+      </div>
+
+      <!-- Kapı kenar mesafeleri (mm) -->
+      <div class="grid grid-cols-2 gap-2">
+        <label class="block space-y-0.5">
+          <span class="text-xs font-medium text-ink-muted">Kapı Kenar Sol Mesafe (mm)</span>
+          <input v-model.number="kapiKenarSol" type="text" inputmode="numeric" placeholder="mm"
+            class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
+        </label>
+        <label class="block space-y-0.5">
+          <span class="text-xs font-medium text-ink-muted">Kapı Kenar Sağ Mesafe (mm)</span>
+          <input v-model.number="kapiKenarSag" type="text" inputmode="numeric" placeholder="mm"
             class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
         </label>
       </div>

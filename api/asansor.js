@@ -113,6 +113,9 @@ const asansorSchema = new mongoose.Schema(
     kabinGenislik: { type: Number, default: null },
     kabinDerinlik: { type: Number, default: null },
     kabinYukseklik: { type: Number, default: null },
+    // Kabin kapısının sol/sağ kenarından kabin duvarına mesafe (mm)
+    kabinKapiKenarSolMesafe: { type: Number, default: null },
+    kabinKapiKenarSagMesafe: { type: Number, default: null },
     halatAdet: { type: Number, default: null },
     halatTipi: { type: String, trim: true, default: '' },
     tahrikKasnakCapi: { type: Number, default: null },

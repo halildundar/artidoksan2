@@ -207,6 +207,7 @@ export function asansorBolumleri(a: Asansor): BilgiBolumu[] {
       baslik: 'Kabin & Ağırlıklar',
       satirlar: [
         [['Kabin (G×D×Y)', kabinOlcu]],
+        [['Kapı Kenar Sol Mesafe', sayi(a.kabinKapiKenarSolMesafe, ' mm')], ['Kapı Kenar Sağ Mesafe', sayi(a.kabinKapiKenarSagMesafe, ' mm')]],
         [['Kabin Ağırlığı', sayi(a.kabinAgirligi, ' kg')], ['Karkas Ağırlığı', sayi(a.karkasAgirligi, ' kg')]],
         [['Karşı Ağırlık', sayi(a.karsiAgirlik, ' kg')], ['Ağırlık Blokları', agirlikBloklari]],
         [['Panel Malzemesi', etiket(PANEL_MALZEME_ETIKETLERI, a.kabinPanelMalzemesi)], ['Palanga Konumu', etiket(PALANGA_KONUM_ETIKETLERI, a.kabinPalangaKonumu)]],

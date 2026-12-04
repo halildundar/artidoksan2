@@ -90,6 +90,8 @@ export function asansorJson(a: Asansor, firma: Firma | null = null) {
       derinlik: n(a.kabinDerinlik),
       yukseklik: n(a.kabinYukseklik),
       on_mesafe: null,
+      kapi_kenar_sol_mesafe: n(a.kabinKapiKenarSolMesafe),
+      kapi_kenar_sag_mesafe: n(a.kabinKapiKenarSagMesafe),
       agirlik: n(a.kabinAgirligi),
       panel_malzemesi: et(PANEL, a.kabinPanelMalzemesi),
       giris_tipi: a.kabinGirisTipi === 'cift' ? 'Çift Giriş' : 'Tek Giriş',
