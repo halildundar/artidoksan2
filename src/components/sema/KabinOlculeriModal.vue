@@ -19,7 +19,12 @@ const kabinDerinlik = defineModel<Num>('kabinDerinlik', { default: null });
 const kabinIciAydinlatma = defineModel<Num>('kabinIciAydinlatma', { default: null });
 const kabinYukseklik = defineModel<Num>('kabinYukseklik', { default: null });
 const kapiKenarSol = defineModel<Num>('kapiKenarSol', { default: null });
-const kapiKenarSag = defineModel<Num>('kapiKenarSag', { default: null });
+// Kapı genişliği (kapı bölümünden, not olarak gösterilir) — sağ açıklık otomatik hesaplanır
+const props = defineProps<{ kapiGenislik?: number | null }>();
+const kapiKenarSag = computed<number | null>(() => {
+  const k = n(kabinGenislik.value), s = n(kapiKenarSol.value), g = props.kapiGenislik;
+  return k != null && s != null && g != null ? k - s - g : null;
+});
 // Kabin giriş tipi ('tek' | 'cift') — popup'ın en altındaki seçim.
 const girisTipi = defineModel<string | null>('girisTipi', { default: null });
 // Kabin paneli malzemesi; cam seçilirse cam belgesi yüklenir + montaj fotoğrafları.
@@ -296,18 +301,23 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocumentMoused
         </label>
       </div>
 
-      <!-- Kapı kenar mesafeleri (mm) -->
+      <!-- Kapı kenar sol mesafesi (giriş) + sağ açıklık (kabin genişliği − sol − kapı genişliği) -->
       <div class="grid grid-cols-2 gap-2">
         <label class="block space-y-0.5">
           <span class="text-xs font-medium text-ink-muted">Kapı Kenar Sol Mesafe (mm)</span>
           <input v-model.number="kapiKenarSol" type="text" inputmode="numeric" placeholder="mm"
             class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
+          <span class="block text-[10px] text-ink-muted">
+            Kapı genişliği: {{ kapiGenislik != null ? `${kapiGenislik} mm` : 'girilmedi' }}
+          </span>
         </label>
-        <label class="block space-y-0.5">
-          <span class="text-xs font-medium text-ink-muted">Kapı Kenar Sağ Mesafe (mm)</span>
-          <input v-model.number="kapiKenarSag" type="text" inputmode="numeric" placeholder="mm"
-            class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
-        </label>
+        <div class="block space-y-0.5">
+          <span class="text-xs font-medium text-ink-muted">Kapı Kenar Sağ Açıklık (mm)</span>
+          <div class="w-full bg-surface-900/60 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10"
+            :class="kapiKenarSag != null && kapiKenarSag < 0 ? 'text-red-300' : ''">
+            {{ kapiKenarSag ?? '—' }}
+          </div>
+        </div>
       </div>
 
       <!-- Panel malzemesi -->
