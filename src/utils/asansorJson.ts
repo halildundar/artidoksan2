@@ -11,6 +11,7 @@ const YON: Record<string, string> = { sag: 'Sağ', sol: 'Sol', merkezi: 'Merkezi
 const AGIRLIK_KONUM: Record<string, string> = { sag: 'Sağ', sol: 'Sol', arka: 'Arka', yan: 'Yan' };
 const REG_KONUM: Record<string, string> = { 'sol-on': 'Sol Ön', 'sol-arka': 'Sol Arka', 'sag-on': 'Sağ Ön', 'sag-arka': 'Sağ Arka' };
 const PANEL: Record<string, string> = { paslanmaz: 'Paslanmaz', cam: 'Cam' };
+const PALANGA_KONUM: Record<string, string> = { yok: 'Yok', 'kabin-ustu': 'Kabin Üstü', 'kabin-alti': 'Kabin Altı' };
 const FREN: Record<string, string> = { 'kabin-alti': 'Kabin Altı', 'kabin-ustu': 'Kabin Üstü' };
 const et = (h: Record<string, string>, v: string | null | undefined) => (v ? (h[v] ?? v) : '');
 
@@ -22,6 +23,7 @@ export function asansorJson(a: Asansor, firma: Firma | null = null) {
   const blokAdet = blok.reduce((t, b) => t + (b.adet || 0), 0);
   const askiOrani = a.askiTipi ? Number(a.askiTipi.split(':')[0]) : null;
   const kapiYuk = a.giris1KapiYukseklik;
+  const palanga = !!askiOrani && askiOrani >= 2;
   return {
     _aciklama: `${s(a.seriNo) || 'Asansör'}: ${a.beyanYuku ?? '?'} kg / ${a.kisiSayisi ?? '?'} kişi / ${a.hiz ?? '?'} m/s. Uzunluklar mm, kütleler kg.`,
     smm: {
@@ -122,6 +124,14 @@ export function asansorJson(a: Asansor, firma: Firma | null = null) {
       tahrik_kasnak_capi: n(a.tahrikKasnakCapi),
       saptirma_kasnak_capi: n(a.halatSapturmaKasnagiCapi),
       sarim_acisi: n(a.sarimAcisi),
+      // 2:1 ve üzeri askıda palangalar (1:1'de palanga yoktur)
+      palanga_1_cap: palanga ? n(a.halatPalanga1Capi) : null,
+      palanga_2_cap: palanga ? n(a.halatPalanga2Capi) : null,
+      palanga_3_cap: palanga ? n(a.halatPalanga3Capi) : null,
+      palanga_halat_mesafesi: palanga ? n(a.palangaHalatArasiMesafe) : null,
+      palanga_konumu: palanga ? et(PALANGA_KONUM, a.kabinPalangaKonumu) : '',
+      kasnaklar_yatay_mesafe: n(a.kasnaklarArasiYatayMesafe),
+      kasnaklar_dikey_mesafe: n(a.kasnaklarArasiDikeyMesafe),
     },
     raylar: {
       kabin_ray_tipi: s(a.kabinRayTipi),
