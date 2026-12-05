@@ -1,5 +1,6 @@
 import type { Asansor } from '@/services/asansorService';
 import type { Firma } from '@/services/firmaService';
+import type { SmmFirmasi } from '@/services/smmFirmaService';
 
 // Asansör bilgilerini hesap/çizim programlarının okuduğu JSON şemasına döker
 // (ornek_630kg_1ms.json biçimi). Uzunluklar mm, kütleler kg. Sistemde karşılığı
@@ -15,10 +16,11 @@ const PALANGA_KONUM: Record<string, string> = { yok: 'Yok', 'kabin-ustu': 'Kabin
 const FREN: Record<string, string> = { 'kabin-alti': 'Kabin Altı', 'kabin-ustu': 'Kabin Üstü' };
 const et = (h: Record<string, string>, v: string | null | undefined) => (v ? (h[v] ?? v) : '');
 
-export function asansorJson(a: Asansor, firma: Firma | null = null) {
-  // SMM bilgileri asansörde seçim anındaki kopya olarak durur; yoksa firmadaki kopya kullanılır
+export function asansorJson(a: Asansor, firma: Firma | null = null, havuz: SmmFirmasi | null = null) {
+  // SMM: önce havuzdaki güncel kayıt, yoksa asansördeki seçim anı kopyası, yoksa firmadaki kopya
   const smm = (k: 'Unvan' | 'Adres' | 'MakMuhAdSoyad' | 'MakMuhOdaSicilNo' | 'ElkMuhAdSoyad' | 'ElkMuhOdaSicilNo') =>
-    s((a as unknown as Record<string, string>)[`smm${k}`] || (firma as unknown as Record<string, string> | null)?.[`smm${k}`]);
+    s((havuz as unknown as Record<string, string> | null)?.[k.charAt(0).toLowerCase() + k.slice(1)] ||
+      (a as unknown as Record<string, string>)[`smm${k}`] || (firma as unknown as Record<string, string> | null)?.[`smm${k}`]);
   const blok = a.agirlikBloklari ?? [];
   const blokAdet = blok.reduce((t, b) => t + (b.adet || 0), 0);
   const askiOrani = a.askiTipi ? Number(a.askiTipi.split(':')[0]) : null;

@@ -1,5 +1,6 @@
 import { ref } from 'vue';
-import type { Asansor } from '@/services/asansorService';
+import { getAsansor, type Asansor } from '@/services/asansorService';
+import { getSmmFirmalari } from '@/services/smmFirmaService';
 import { getFirma } from '@/services/firmaService';
 import { uploadDosya, createDosyaLinkleri } from '@/services/dosyaService';
 import { asansorPdfBlob, asansorDosyaSlotlari } from '@/utils/denetimPdf';
@@ -19,16 +20,20 @@ export function useAsansorPdf() {
   const jsonAcik = ref(false);
   const jsonUrl = ref('');
   const jsonHata = ref('');
-  async function jsonOlustur(a: Asansor | null) {
-    if (!a) return;
+  async function jsonOlustur(asansorKaydi: Asansor | null) {
+    if (!asansorKaydi) return;
     jsonAcik.value = true;
     jsonUrl.value = '';
     jsonHata.value = '';
     try {
+      // Ekrandaki kopya eski kalmış olabilir: asansör, firma ve SMM havuzu kaydı sunucudan taze okunur
+      const a = await getAsansor(asansorKaydi._id).catch(() => asansorKaydi);
       const ad = `Asansor-${(a.seriNo || a.yapiRuhsatNo || 'Bilgileri').replace(/[\/:*?"<>|\s]+/g, '-')}.json`;
       const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
       const firma = firmaId ? await getFirma(firmaId).catch(() => null) : null;
-      const icerik = JSON.stringify(asansorJson(a, firma), null, 2);
+      const smmId = a.smmFirmaId || firma?.smmFirmaId || null;
+      const havuz = smmId ? ((await getSmmFirmalari().catch(() => [])).find((x) => x._id === smmId) ?? null) : null;
+      const icerik = JSON.stringify(asansorJson(a, firma, havuz), null, 2);
       const slot = await uploadDosya(new File([icerik], ad, { type: 'application/json' }));
       const linkler = await createDosyaLinkleri([slot], true);
       jsonUrl.value = linkler[slot.dosyaAnahtari];
