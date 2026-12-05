@@ -247,8 +247,8 @@ export function asansorBolumleri(a: Asansor): BilgiBolumu[] {
       satirlar: [
         [['Kabin Ray Tipi', rayTipiEtiketi(a.kabinRayTipi)], ['Kabin Ray Arası', sayi(a.kabinRayArasi, ' mm')]],
         [['K.A. Ray Tipi', rayTipiEtiketi(a.karsiAgirlikRayTipi)], ['K.A. Ray Arası', sayi(a.karsiAgirlikRayArasi, ' mm')]],
-        [['Kabin Ray–Durak Kapısı', sayi(a.kabinRayDurakKapisiArasi ?? a.rayRK, ' mm')], ['Kabin Ray–K.A. Ray', sayi(a.kabinRayKarsiAgirlikRayArasi ?? a.rayRR, ' mm')]],
-        [['K.A. Ray–Durak Kapısı', sayi(a.karsiAgirlikRayDurakKapisiArasi ?? (a.rayRR != null && a.rayRK != null ? a.rayRR + a.rayRK : null), ' mm')], ['Ray Markası', a.rayMarka]],
+        [['Kabin Ray–Durak Kapısı', sayi(a.rayRK ?? a.kabinRayDurakKapisiArasi, ' mm')], ['Kabin Ray–K.A. Ray', sayi(a.rayRR ?? a.kabinRayKarsiAgirlikRayArasi, ' mm')]],
+        [['K.A. Ray–Durak Kapısı', sayi(a.rayRR != null && a.rayRK != null ? a.rayRR + a.rayRK : a.karsiAgirlikRayDurakKapisiArasi, ' mm')], ['Ray Markası', a.rayMarka]],
         [['Regülatör Konumu', etiket(REGULATOR_KONUM_ETIKETLERI, a.regulatorKonumu)]],
       ],
     },

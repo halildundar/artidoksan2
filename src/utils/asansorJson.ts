@@ -82,7 +82,7 @@ export function asansorJson(a: Asansor, firma: Firma | null = null, havuz: SmmFi
       dip_yuksekligi: n(a.kuyuDipYukseklik),
       son_kat_yuksekligi: n(a.sonKatYukseklik ?? a.kuyuUstSonKat),
       kabin_ray_sol_duvar: null,
-      ray_kapi_RK: n(a.kabinRayDurakKapisiArasi ?? a.rayRK),
+      ray_kapi_RK: n(a.rayRK ?? a.kabinRayDurakKapisiArasi),
     },
     katlar: (a.katYukseklikleri ?? []).map((k) => ({
       ad: `${k.kat}. Kat`,
@@ -141,7 +141,7 @@ export function asansorJson(a: Asansor, firma: Firma | null = null, havuz: SmmFi
       kabin_ray_arasi: n(a.kabinRayArasi),
       ka_ray_tipi: s(a.karsiAgirlikRayTipi),
       ka_ray_arasi: n(a.karsiAgirlikRayArasi),
-      kabin_ray_ka_ray: n(a.kabinRayKarsiAgirlikRayArasi ?? a.rayRR),
+      kabin_ray_ka_ray: n(a.rayRR ?? a.kabinRayKarsiAgirlikRayArasi),
       ka_ray_duvar: null,
       konsol_araligi: null,
       marka: s(a.rayMarka),
