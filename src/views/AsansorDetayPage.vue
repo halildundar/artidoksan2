@@ -899,6 +899,7 @@ const palanga3L = ref<Num>(null);
 const halatSekliL = ref<string | null>(null);
 const halatAdediL = ref<Num>(null);
 const halatMesafesiL = ref<Num>(null);
+const palangaHalatMesafesiL = ref<Num>(null);
 const halatTipiL = ref<string | null>(null);
 const dikeyMesafeL = ref<Num>(null);
 const yatayMesafeL = ref<Num>(null);
@@ -1064,6 +1065,7 @@ function bolumAc(bolum: Bolum) {
     halatAdediL.value = a.halatAdet ?? null;
     // Varsayılanlar (kullanıcı isteği): halat mesafesi 700, dikey mesafe 900.
     halatMesafesiL.value = a.askiHalatArasiMesafe ?? 700;
+    palangaHalatMesafesiL.value = a.palangaHalatArasiMesafe ?? null;
     halatTipiL.value = a.halatTipi || null;
     dikeyMesafeL.value = a.kasnaklarArasiDikeyMesafe ?? 900;
     yatayMesafeL.value = a.kasnaklarArasiYatayMesafe ?? null;
@@ -1227,6 +1229,7 @@ watch(halatAcik, (acik, onceki) => {
     halatSekli: (halatSekliL.value as Asansor['halatSekli']) ?? null,
     halatAdet: sayi(halatAdediL.value),
     askiHalatArasiMesafe: sayi(halatMesafesiL.value),
+    palangaHalatArasiMesafe: sayi(palangaHalatMesafesiL.value),
     halatTipi: halatTipiL.value ?? '',
     kasnaklarArasiDikeyMesafe: sayi(dikeyMesafeL.value),
     kasnaklarArasiYatayMesafe: sayi(yatayMesafeL.value),
@@ -2315,7 +2318,7 @@ const onBilgi = computed(() => {
       v-model:sapturma-kasnagi-capi="sapturmaKasnagiL" v-model:palanga1-capi="palanga1L"
       v-model:palanga2-capi="palanga2L" v-model:palanga3-capi="palanga3L"
       v-model:halat-sekli="halatSekliL" v-model:halat-adedi="halatAdediL"
-      v-model:halat-mesafesi="halatMesafesiL" v-model:halat-tipi="halatTipiL"
+      v-model:halat-mesafesi="halatMesafesiL" v-model:palanga-halat-mesafesi="palangaHalatMesafesiL" v-model:halat-tipi="halatTipiL"
       v-model:dikey-mesafe="dikeyMesafeL" v-model:yatay-mesafe="yatayMesafeL"
       v-model:sarim-acisi="sarimAcisiL" v-model:palanga-konumu="palangaKonumuL"
       :aski-tipi="asansor?.askiTipi ?? null" :halat-tipi-secenekleri="halatTipiSecenekleri" />

@@ -124,6 +124,7 @@ export function asansorJson(a: Asansor, firma: Firma | null = null) {
       tahrik_kasnak_capi: n(a.tahrikKasnakCapi),
       saptirma_kasnak_capi: n(a.halatSapturmaKasnagiCapi),
       sarim_acisi: n(a.sarimAcisi),
+      aski_halat_mesafesi: n(a.askiHalatArasiMesafe),
       // 2:1 ve üzeri askıda palangalar (1:1'de palanga yoktur)
       palanga_1_cap: palanga ? n(a.halatPalanga1Capi) : null,
       palanga_2_cap: palanga ? n(a.halatPalanga2Capi) : null,

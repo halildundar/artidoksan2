@@ -35,6 +35,8 @@ const halatTipi = defineModel<string | null>('halatTipi', { default: null });
 const dikeyMesafe = defineModel<Num>('dikeyMesafe', { default: null });
 // Kasnak/palanga konumu — yalnız 2:1 ve üzeri askılarda (1:1'de palanga yok).
 const palangaKonumu = defineModel<string | null>('palangaKonumu', { default: null });
+// Palanga–halat mesafesi (en uzak halatlar arası, mm) — yalnız 2:1 ve üzeri askılarda.
+const palangaHalatMesafesi = defineModel<Num>('palangaHalatMesafesi', { default: null });
 
 const birBir = computed(() => props.askiTipi === '1:1');
 // Otomatik hesap sonuçları modele geri yazılır (aitest SarimAcisiModal deseni):
@@ -331,6 +333,11 @@ function popoverStyle(key: HotspotKey) {
           <option value="kabin-alti">Kabin Altı</option>
           <option value="kabin-ustu">Kabin Üstü</option>
         </select>
+      </label>
+      <label v-if="!birBir" class="block space-y-0.5">
+        <span class="text-xs font-medium text-ink-muted">Palanga–Halat Mesafesi (en uzak halatlar arası, mm)</span>
+        <input v-model.number="palangaHalatMesafesi" type="text" inputmode="numeric" placeholder="mm"
+          class="w-full bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
       </label>
     </div>
     <FotoAlani v-model:fotolar="fotolar" />
