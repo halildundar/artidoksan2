@@ -609,6 +609,8 @@ function checklistVerisi(asansor, tohum) {
     aski_oran_1or2: bos(asansor?.askiTipi),
     fren_ad: fren?.marka ?? '', fren_tip: fren?.tip ?? '', fren_seri_no: fren?.seriNo ?? '',
     hiz_reg_ad: reg?.marka ?? '', hiz_reg_tip: reg?.tip ?? '',
+    // Hız regülatörü devreye girme hızı (m/s) — Checklist "Tripping Speed" alanı
+    reg_tripping_speed: bos(asansor?.regulatorDevreyeGirmeHizi),
     kabin_ray_tip: bos(asansor?.kabinRayTipi),
     kar_ray_tip: bos(asansor?.karsiAgirlikRayTipi),
     kab_tamp_adet: aksamAdedi(asansor, 'kabin_tamponu'),
