@@ -65,6 +65,37 @@ function detayAc(d: Denetim) {
   router.push(`/denetim/${d._id}`);
 }
 
+// ---- Filtreler: arama metni + modül + tarih aralığı (başlangıç ve sonrası / bitiş ve öncesi) ----
+const arama = ref('');
+const filtreModul = ref('');
+const tarihBas = ref('');
+const tarihSon = ref('');
+const filtreVar = computed(() => !!(arama.value.trim() || filtreModul.value || tarihBas.value || tarihSon.value));
+function filtreTemizle() {
+  arama.value = ''; filtreModul.value = ''; tarihBas.value = ''; tarihSon.value = '';
+}
+// Denetim tarihi yerel gün olarak yyyy-MM-dd (liste gösterimiyle aynı gün)
+function yerelGun(iso: string) {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+const trKucuk = (s: string) => s.toLocaleLowerCase('tr-TR');
+const gorunenler = computed(() => {
+  const q = trKucuk(arama.value.trim());
+  return denetimler.value.filter((d) => {
+    if (filtreModul.value && d.modul !== filtreModul.value) return false;
+    const gun = yerelGun(d.denetimTarihi);
+    if (tarihBas.value && gun < tarihBas.value) return false;
+    if (tarihSon.value && gun > tarihSon.value) return false;
+    if (q) {
+      const a = d.asansorId as DenetimAsansorOzet | null;
+      const metin = trKucuk([d.modul, firmaAdi(d), asansorOzeti(d), a && typeof a === 'object' ? a.yapiRuhsatNo : '', tarih(d.denetimTarihi)].filter(Boolean).join(' '));
+      if (!metin.includes(q)) return false;
+    }
+    return true;
+  });
+});
+
 // ---- Yeni denetim popup'ı (tam sayfa): modül + firma + asansör + tarih ----
 const MODULLER = ['Modul B', 'Modul E', 'Modul G', 'Modul F', 'Modul H1', 'Tasarım İnceleme'];
 
@@ -194,6 +225,29 @@ async function silOnayla() {
           <KullaniciMenusu />
         </div>
         </header>
+        <!-- Filtreler: arama + modül + tarih aralığı -->
+        <div class="mx-auto max-w-lg space-y-1.5 px-4 pb-3">
+          <div class="flex gap-1.5">
+            <input v-model="arama" type="search" placeholder="Ara: firma, seri no, il…"
+              class="min-w-0 flex-1 bg-surface-900 px-2.5 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/50 focus:ring-white/30" />
+            <select v-model="filtreModul" aria-label="Modül filtresi"
+              class="w-28 shrink-0 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30">
+              <option value="">Tüm modüller</option>
+              <option v-for="m in MODULLER" :key="m" :value="m">{{ m }}</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input v-model="tarihBas" type="date" :max="tarihSon || undefined" aria-label="Başlangıç tarihi"
+              class="min-w-0 flex-1 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30" />
+            <span class="text-xs text-ink-muted">–</span>
+            <input v-model="tarihSon" type="date" :min="tarihBas || undefined" aria-label="Bitiş tarihi"
+              class="min-w-0 flex-1 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30" />
+            <button v-if="filtreVar" type="button" @click="filtreTemizle"
+              class="shrink-0 bg-surface-800 px-2.5 py-1.5 text-[11px] font-semibold text-ink-muted ring-1 ring-white/10">
+              Temizle
+            </button>
+          </div>
+        </div>
       </div>
     </ion-header>
 
@@ -214,8 +268,11 @@ async function silOnayla() {
           <p v-else-if="!denetimler.length" class="py-8 text-center text-sm text-ink-muted">
             Henüz denetim yok. Sağ üstteki "Yeni Ekle" ile ilk denetimi ekleyin.
           </p>
+          <p v-else-if="!gorunenler.length" class="py-8 text-center text-sm text-ink-muted">
+            Filtreye uyan denetim yok.
+          </p>
 
-          <div v-for="d in denetimler" :key="d._id"
+          <div v-for="d in gorunenler" :key="d._id"
             class="flex w-full items-center gap-3 bg-surface-800 p-3 ring-1 ring-white/5">
             <!-- Satıra dokununca denetim detayı açılır (şimdilik Modul G) -->
             <button type="button" class="min-w-0 flex-1 text-left" @click="detayAc(d)">
