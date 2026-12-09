@@ -1137,10 +1137,11 @@ async function kapiRaporlari({ asansor, denetim }, kalem) {
   const satirlar = asansor?.guvenlikAksamlari ?? [];
   const idler = satirlar.filter((s) => s.slot === kalem.rapor && s.aksamBelgesiId).map((s) => String(s.aksamBelgesiId));
   const markalar = [...new Set(kapiKilitMarkalari(asansor, denetim))];
-  const sorgu = [];
-  if (idler.length) sorgu.push({ _id: { $in: idler } });
-  if (markalar.length) sorgu.push({ bilesenTipiKodu: kalem.rapor, marka: { $in: markalar } });
-  const belgeler = sorgu.length ? await AksamBelgesi.find({ $or: sorgu }).lean() : [];
+  // Marka eşleşmesi büyük/küçük harf ve baştaki/sondaki boşluğa duyarsız yapılır
+  const norm = (s) => String(s ?? '').trim().toLocaleLowerCase('tr-TR');
+  const markaKumesi = new Set(markalar.map(norm));
+  const raporlar = await AksamBelgesi.find({ bilesenTipiKodu: kalem.rapor }).lean();
+  const belgeler = raporlar.filter((b) => idler.includes(String(b._id)) || markaKumesi.has(norm(b.marka)));
   const dosyalar = [...new Map(belgeler.filter((b) => b.dosya).map((b) => [b.dosya.dosyaAnahtari, b.dosya])).values()];
   return { dosyalar, altBilgi: [...new Set(belgeler.filter((b) => b.dosya).map((b) => b.marka).filter(Boolean))].join(', ') };
 }
