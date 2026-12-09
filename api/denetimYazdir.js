@@ -1131,8 +1131,11 @@ const kapiKilitMarkalari = (asansor, denetim) => [
   ...(asansor?.guvenlikAksamlari ?? []).filter((s) => KAPI_KILIT_SLOTLARI.includes(s.slot)).map((s) => s.markaSnapshot),
   ...(denetim?.guvenlikAksamlari ?? []).filter((s) => KAPI_KILIT_SLOTLARI.includes(s.bilesenTipiKodu)).map((s) => s.marka),
 ].filter(Boolean);
-const kapiKilidiVar = ({ asansor, denetim }) => kapiKilitMarkalari(asansor, denetim).length > 0
-  || (asansor?.guvenlikAksamlari ?? []).some((s) => s.slot === 'yangin_sizdirmazlik_raporu' || s.slot === 'sarkac_test_raporu');
+// function bildirimi: DENETIM_G_KALEMLERI tanımı bu satırdan önce çalıştığı için (hoisting) const olamaz
+function kapiKilidiVar({ asansor, denetim }) {
+  return kapiKilitMarkalari(asansor, denetim).length > 0
+    || (asansor?.guvenlikAksamlari ?? []).some((s) => s.slot === 'yangin_sizdirmazlik_raporu' || s.slot === 'sarkac_test_raporu');
+}
 
 // Seçili kapıların raporu: asansöre kaydedilmiş rapor satırları + kapı kilidi markalarının katalogdaki raporları
 async function kapiRaporlari({ asansor, denetim }, kalem) {
