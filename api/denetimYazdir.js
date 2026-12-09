@@ -266,6 +266,10 @@ export const DENETIM_G_KALEMLERI = [
   { no: '12.6', kod: 'sc-governor', ad: 'Safety Comp. OVERSPEED GOVERNER', tip: 'aksam', slotlar: ['hiz_regulatoru'] },
   { no: '12.7', kod: 'sc-landing-lock', ad: 'Safety Comp. Landing DOOR LOCKING DEVICE', tip: 'aksam', slotlar: ['durak_kapi_kilidi', 'durak_kapi_kilidi_2'] },
   { no: '12.8', kod: 'sc-car-lock', ad: 'Safety Comp. CAR Door LOCKING DEVICE', tip: 'aksam', slotlar: ['kabin_kapi_kilidi', 'kabin_kapi_kilidi_2'] },
+  // 12.9/12.10: seçili kapıların (kapı kilidi markaları) yangın/sızdırmazlık ve sarkaç çarpma raporları;
+  // katalogda belge yoksa satır hiç listelenmez, varsa Tümünü İndir ZIP'ine girer
+  { no: '12.9', kod: 'sc-fire-report', ad: 'Safety Comp. Landing DOOR FIRE RESISTANCE / TIGHTNESS REPORT', tip: 'aksam', rapor: 'yangin_sizdirmazlik_raporu', slotlar: ['yangin_sizdirmazlik_raporu'], kosul: kapiKilidiVar },
+  { no: '12.10', kod: 'sc-pendulum-report', ad: 'Safety Comp. DOOR PENDULUM IMPACT TEST REPORT', tip: 'aksam', rapor: 'sarkac_test_raporu', slotlar: ['sarkac_test_raporu'], kosul: kapiKilidiVar },
   { no: '12.11', kod: 'sc-ucm', ad: 'Safety Comp. ASCENDING OVERSPEED PROTECTION', tip: 'aksam', slotlar: ['ucm_acop'] },
   { no: '13', kod: 'sample-table', ad: 'SAMPLE TABLE. NEEDED DETAILS FOR CERTIFICATION', tip: 'sablon', klasor: CE, dosya: '13.Sample Table,Needed Details For Certification.docx' },
   // Sarı vurgulu sabit metinlere (sertifika/proje no, tarihler) dokunulmaz — etiket içermezler
@@ -1119,7 +1123,30 @@ function sablonKlasoru(kalem, baglam) {
 const sablonYolu = (kalem, baglam) => path.join(TEMPLATES_DIR, sablonKlasoru(kalem, baglam), sablonDosyasi(kalem, baglam));
 
 // ---- Dosya kalemleri (liste ucu) ----
-async function aksamBelgeleri(asansor, kalem) {
+const KAPI_KILIT_SLOTLARI = ['durak_kapi_kilidi', 'durak_kapi_kilidi_2', 'kabin_kapi_kilidi', 'kabin_kapi_kilidi_2'];
+// Seçili kapılar: asansörde kayıtlı kilit satırları + (Modül B) denetimde seçilen kapı kilidi komponentleri
+const kapiKilitMarkalari = (asansor, denetim) => [
+  ...(asansor?.guvenlikAksamlari ?? []).filter((s) => KAPI_KILIT_SLOTLARI.includes(s.slot)).map((s) => s.markaSnapshot),
+  ...(denetim?.guvenlikAksamlari ?? []).filter((s) => KAPI_KILIT_SLOTLARI.includes(s.bilesenTipiKodu)).map((s) => s.marka),
+].filter(Boolean);
+const kapiKilidiVar = ({ asansor, denetim }) => kapiKilitMarkalari(asansor, denetim).length > 0
+  || (asansor?.guvenlikAksamlari ?? []).some((s) => s.slot === 'yangin_sizdirmazlik_raporu' || s.slot === 'sarkac_test_raporu');
+
+// Seçili kapıların raporu: asansöre kaydedilmiş rapor satırları + kapı kilidi markalarının katalogdaki raporları
+async function kapiRaporlari({ asansor, denetim }, kalem) {
+  const satirlar = asansor?.guvenlikAksamlari ?? [];
+  const idler = satirlar.filter((s) => s.slot === kalem.rapor && s.aksamBelgesiId).map((s) => String(s.aksamBelgesiId));
+  const markalar = [...new Set(kapiKilitMarkalari(asansor, denetim))];
+  const sorgu = [];
+  if (idler.length) sorgu.push({ _id: { $in: idler } });
+  if (markalar.length) sorgu.push({ bilesenTipiKodu: kalem.rapor, marka: { $in: markalar } });
+  const belgeler = sorgu.length ? await AksamBelgesi.find({ $or: sorgu }).lean() : [];
+  const dosyalar = [...new Map(belgeler.filter((b) => b.dosya).map((b) => [b.dosya.dosyaAnahtari, b.dosya])).values()];
+  return { dosyalar, altBilgi: [...new Set(belgeler.filter((b) => b.dosya).map((b) => b.marka).filter(Boolean))].join(', ') };
+}
+
+async function aksamBelgeleri(asansor, kalem, baglam = {}) {
+  if (kalem.rapor) return kapiRaporlari({ asansor, denetim: baglam.denetim }, kalem);
   if (kalem.halat) {
     // Halat belgesi: asansörde seçili halat markası + tipine uyan katalog belgesi
     if (!asansor?.halatMarka) return { dosyalar: [], altBilgi: '' };
@@ -1201,7 +1228,9 @@ async function kalemListesi(baglam) {
         satir.eskimis = !!u && ozetler.has(k.kod) && u.kaynakOzeti !== ozetler.get(k.kod);
       }
     } else if (k.tip === 'aksam') {
-      const { dosyalar, altBilgi } = await aksamBelgeleri(baglam.asansor, k);
+      const { dosyalar, altBilgi } = await aksamBelgeleri(baglam.asansor, k, baglam);
+      // Kapı raporları yalnız belge varsa listelenir
+      if (k.rapor && !dosyalar.length) continue;
       satir.dosyalar = dosyalar;
       if (altBilgi) satir.altBilgi = altBilgi;
     } else {
