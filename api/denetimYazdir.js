@@ -258,6 +258,8 @@ export const DENETIM_G_KALEMLERI = [
   { no: '9.3', kod: 'type-projects', ad: 'Type Projects Calculations and Constructions', tip: 'dosya', opsiyonel: true, kosul: ({ denetim }) => ceModulKodu(denetim.modul) === 'B' },
   { no: '10', kod: 'contract', ad: 'Contract', tip: 'sablon', klasor: TUV, dosya: '10.CONTRACT.docx' },
   { no: '11', kod: 'technical-file-report', ad: 'Technical File Report For Elevator', tip: 'sablon', klasor: TUV, dosya: '11.TECHNICAL FILE REPORT FOR ELEVATOR.docx' },
+  // Teknik dosya soru formu: kurulum verisi ↔ teknik dosya verisi karşılaştırması + güvenlik komponentleri tablosu
+  { no: '11.1', kod: 'technical-questionnaire', ad: 'Questionnaire For Technical File', tip: 'sablon', klasor: TUV, dosya: 'QUESTIONNERY FOR TECHNICAL FILE.docx' },
   { no: '12.1', kod: 'sc-car-buffer', ad: 'Safety Comp. CAR BUFFER', tip: 'aksam', slotlar: ['kabin_tamponu'] },
   { no: '12.2', kod: 'sc-cw-buffer', ad: 'Safety Comp. COUNTER WEIGHT BUFFER', tip: 'aksam', slotlar: ['karsi_agirlik_tamponu'] },
   { no: '12.3', kod: 'sc-wire-ropes', ad: 'Safety Comp. WIRE ROPES', tip: 'aksam', halat: true },
@@ -443,6 +445,7 @@ async function kalemVerisiTemel(veri, kalem, baglam) {
   if (kalem.kod === 'photo') return { ...veri, foto_resim_anahtarlari: Object.values(fotoGrupAnahtarlari(asansor)).flat().join(',') };
   if (kalem.kod === 'sample-table') return { ...veri, ...teknikVerisi(asansor, denetim, denetci), ...ornekTabloVerisi(asansor) };
   if (kalem.kod === 'technical-descriptions') return { ...veri, ...teknikVerisi(asansor, denetim, denetci) };
+  if (kalem.kod === 'technical-questionnaire') return { ...veri, ...anketVerisi(asansor, firma), denetçi_adi: bos(denetci?.adSoyad) };
   return veri;
 }
 
@@ -526,6 +529,89 @@ function ornekTabloVerisi(asansor) {
     ana_kapi_yukseklik: mmToM(asansor?.giris1KapiYukseklik),
     tahrik_kasnak_cap: bos(asansor?.tahrikKasnakCapi),
   };
+}
+
+// Aynı marka+tip+sertifika olan komponent satırları tek grupta adetle toplanır (birden fazla tampon olabilir)
+function aksamGruplari(asansor, slotlar) {
+  const harita = new Map();
+  for (const s of (asansor?.guvenlikAksamlari ?? []).filter((x) => slotlar.includes(x.slot))) {
+    const g = { marka: bos(s.markaSnapshot), tip: bos(s.tip), nobo: bos(s.onayliKurumNobo), cert: bos(s.sertifikaNo) };
+    const anahtar = [g.marka, g.tip, g.nobo, g.cert].join('|');
+    const kayit = harita.get(anahtar) ?? { ...g, adet: 0 };
+    kayit.adet += 1;
+    harita.set(anahtar, kayit);
+  }
+  return [...harita.values()];
+}
+
+// Halat tipinden çap (mm): "6.5mm(8x19 W-IWRC)" -> 6.5; bulunamazsa boş
+const halatCapi = (tipi) => /(\d+(?:[.,]\d+)?)\s*mm/i.exec(String(tipi ?? ''))?.[1]?.replace(',', '.') ?? '';
+
+// QUESTIONNAIRE FOR TECHNICAL FILE: şablondaki etiketler (yazım hatalı olanlar dahil) asansör kaydından doldurulur.
+// Tamponlar birden fazla (farklı marka/tip) olabilir: hücreler alt alta satırlarla dolar
+function anketVerisi(asansor, firma) {
+  const tek = (onEk, slotlar) => {
+    const s = (asansor?.guvenlikAksamlari ?? []).find((x) => slotlar.includes(x.slot));
+    return {
+      [`${onEk}_marka`]: bos(s?.markaSnapshot), [`${onEk}_tip`]: bos(s?.tip),
+      [`${onEk}_cert_nobo`]: bos(s?.onayliKurumNobo), [`${onEk}_cert_no`]: bos(s?.sertifikaNo),
+    };
+  };
+  const adetli = (g, metin) => (g.adet > 1 ? `${metin} (×${g.adet})` : metin);
+  const tamponlar = (slot, etiket) => {
+    const gruplar = aksamGruplari(asansor, [slot]);
+    return {
+      // Karşılaştırma hücreleri ("CAR: {marka1} / {tip1}"): ilk grup şablondaki etiketlere, diğer gruplar altına ek satır olarak
+      [`${etiket.on}_marka1`]: gruplar[0]?.marka ?? '',
+      [`${etiket.on}_tip1`]: gruplar.length
+        ? [adetli(gruplar[0], gruplar[0].tip), ...gruplar.slice(1).map((g) => `${etiket.ad}: ${adetli(g, [g.marka, g.tip].filter(Boolean).join(' / '))}`)].join('\n')
+        : '',
+      // Güvenlik komponentleri tablosu: her sütun alt alta, grup başına bir satır
+      [`${etiket.on}_markalar`]: gruplar.map((g) => g.marka).join('\n'),
+      [`${etiket.on}_tipler`]: gruplar.map((g) => adetli(g, g.tip)).join('\n'),
+      [`${etiket.on}_sertifikalar`]: gruplar.map((g) => [g.nobo, g.cert].filter(Boolean).join(' / ')).join('\n'),
+    };
+  };
+  const kapilar = { ...tek('kapi', ['durak_kapi_kilidi', 'durak_kapi_kilidi_2']), ...tek('kabin_kapi', ['kabin_kapi_kilidi', 'kabin_kapi_kilidi_2']) };
+  const ana = {
+    as_serino: bos(asansor?.seriNo),
+    mrl_or_mr: bos(asansor?.makinaKonumu),
+    kisi_sayi: bos(asansor?.kisiSayisi),
+    durak_sayi: bos(asansor?.durakSayisi),
+    kat_sayi: bos(asansor?.katSayisi),
+    halat_sayi: bos(asansor?.halatAdet),
+    halat_capi: halatCapi(asansor?.halatTipi),
+    firma_unvan: bos(firma?.unvan || firma?.ad),
+    firma_yetkilisi: bos(firma?.yetkili) || bos(firma?.personel?.genelMudur),
+    motor_marka: bos(asansor?.motorMarkaSnapshot), motor_tip: bos(asansor?.motorTip), motor_serino: bos(asansor?.motorSeriNo),
+    kab_ray_tip: rayTamAd(asansor?.kabinRayTipi), ka_ray_tip: rayTamAd(asansor?.karsiAgirlikRayTipi),
+    ...tek('fren', ['fren']), ...tek('hiz_reg', ['hiz_regulatoru']), ...tek('kart', ['kontrol_karti']),
+    ...kapilar,
+    ...tamponlar('kabin_tamponu', { on: 'kab_tamp', ad: 'CAR' }),
+    ...tamponlar('karsi_agirlik_tamponu', { on: 'kar_tamp', ad: 'CWT' }),
+    // DOORS hücresi: CAR = kabin kapısı kilidi, LANDING = durak kapısı kilidi
+    kapi_satirlari: [
+      `CAR: ${[kapilar.kabin_kapi_marka, kapilar.kabin_kapi_tip].filter(Boolean).join(' / ')}`,
+      `LANDING: ${[kapilar.kapi_marka, kapilar.kapi_tip].filter(Boolean).join(' / ')}`,
+    ].join('\n'),
+  };
+  // Şablondaki yazım hatalı etiketler (aynı değeri alır)
+  return {
+    ...ana,
+    'hiz_reg _cert_no': ana.hiz_reg_cert_no, 'fren_cert _nobo': ana.fren_cert_nobo, 'kart_ tip': ana.kart_tip,
+  };
+}
+
+// Tampon etiketleri çok satırlı etiketlere çevrilir; kapı satırında CAR = kabin kapısı, LANDING = durak kapısı
+function anketXmlYamasi(x) {
+  const h = (a, b) => { x = paragrafiDegistir(x, a, b); };
+  // DOORS: şablondaki CAR/LANDING satırı (etiketleri yer değiştirmiş, "kapi_mraka" yazım hatalı) tek etikete çevrilir
+  h('{kapi_mraka}', '{kapi_satirlari}');
+  for (const [eski, yeni] of [
+    ['{kab_tamp1_marka}', '{kab_tamp_markalar}'], ['{kab_tamp1_tip}', '{kab_tamp_tipler}'], ['{kab_tamp1_cert_nobo}', '{kab_tamp_sertifikalar}'],
+    ['{kar_tamp1_marka}', '{kar_tamp_markalar}'], ['{kar_tamp1_tip}', '{kar_tamp_tipler}'], ['{ka_tamp1_cert_nobo}', '{kar_tamp_sertifikalar}'],
+  ]) h(eski, yeni);
+  return x;
 }
 
 // 8.Technical Descriptions and Manuals: aksam tablosu + temel özellikler
@@ -845,6 +931,7 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
       }
       return x;
     }
+    if (kalem?.kod === 'technical-questionnaire') return anketXmlYamasi(yamali);
     if (kalem?.kod === 'contract') return contractModulYamasi(yamali, ceModulKodu(denetim.modul));
     if (kalem?.kod === 'deviation-report') return uzunSatirlariEsnet(yamali);
     if (kalem?.kod === 'application-form') return basvuruBosParagraflariniKaldir(yamali, 'I declare that:');
@@ -866,6 +953,9 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
       x = paragrafiDegistir(x, 'Makine Dairesiz Sürtünme Tahrikli', '“ {makine_tipi_tr}”');
       // Üst kenar boşluğu (1,25 cm) başlık öncesindeki boş satırlarla birleşince sayfa üstü çok boş kalıyordu: ~0,5 cm'ye indirilir
       x = x.replace(/(<w:pgMar [^>]*w:top=")709(")/, (_m, a, b) => `${a}280${b}`);
+      // İmza tablosu (Nicosia/C. Serafeim/For the Notified Body) sayfaya mutlak konumlu: 13661 tw'de ikinci satırı Word'ün
+      // alt sınırına sığmayıp 2. sayfaya taşıyor ve altındaki notlar da onunla kayıyordu — 13400'e alınır (tek sayfa, Word'de doğrulandı)
+      x = x.replace(/(<w:tblpPr [^>]*w:tblpY=")13661(")/, (_m, a, b) => `${a}13400${b}`);
       // "above-mentioned          EU-Type" arasındaki fazla boşluk satır sonunda "EU-" kopmasına yol açıyordu
       x = x.replace(/above-mentioned\s{2,}EU-Type/, 'above-mentioned EU-Type');
       return paragrafiDegistir(x, '357.27335/357.27335/IV-B/2026', '{ce_b_belge_nolari}');
@@ -1496,3 +1586,6 @@ export async function riskFormHazirla({ asansor, firma, tescil }, grup) {
     secenek: { cokluGorseller: { 'risk_analiz_resimlerİ': riskResimAnahtarlari(asansor, grup) }, xmlYama: riskXmlYama },
   };
 }
+
+// Test/araçlar için
+export { anketVerisi, doldurmaSecenegi };
