@@ -5,8 +5,9 @@ import { useRoute, useRouter } from 'vue-router';
 import {
   getDenetim, updateDenetim, getAnnexSecenekleri,
   type Denetim, type DenetimFirmaOzet, type DenetimAsansorOzet, type DenetimGuncelleme,
-  type DenetimAksam,
+  type DenetimAksam, DENETIM_DURUMLARI,
 } from '@/services/denetimService';
+import { useAuth } from '@/composables/useAuth';
 import { getAksamBelgeleri, getAksamBelgesi, type AksamBelgesi } from '@/services/aksamBelgesiService';
 import { uploadDosya, getDosyaUrl, getDosyaIndirUrl, createDosyaLinkleri, type BelgeSlot } from '@/services/dosyaService';
 import { getFirma, type CeBelgesi } from '@/services/firmaService';
@@ -74,6 +75,12 @@ onIonViewWillEnter(yukle);
 function geri() {
   blurActive();
   router.back();
+}
+
+const { izinVar } = useAuth();
+const durumDuzenlenebilir = computed(() => izinVar('denetimler', 'duzenleme'));
+function tarihGoster(t: string) {
+  return new Date(t).toLocaleDateString('tr-TR');
 }
 
 async function guncelle(degisiklik: DenetimGuncelleme) {
@@ -1184,6 +1191,41 @@ async function ekProjeAc(slot: BelgeSlot) {
                 </svg>
               </button>
             </div>
+          </section>
+
+          <!-- Süreç durumu: değişiklik anında kaydedilir -->
+          <section class="space-y-2 bg-surface-800 p-3 ring-1 ring-white/5">
+            <h2 class="text-xs font-bold uppercase tracking-wide text-ink">Durum</h2>
+            <div class="space-y-0.5">
+              <span class="text-xs font-medium text-ink-muted">Denetim Durumu</span>
+              <div class="grid grid-cols-3 gap-1">
+                <button v-for="s in DENETIM_DURUMLARI" :key="s.deger" type="button"
+                  :disabled="!durumDuzenlenebilir"
+                  @click="guncelle({ durum: s.deger })"
+                  class="px-2 py-1.5 text-xs font-semibold ring-1 disabled:opacity-60"
+                  :class="(denetim.durum ?? 'planlandi') === s.deger ? 'bg-[#2b5c3d] text-white ring-white/10' : 'bg-surface-900 text-ink-muted ring-white/10'">
+                  {{ s.etiket }}
+                </button>
+              </div>
+            </div>
+            <label class="flex items-center justify-between gap-3">
+              <span class="text-xs font-medium text-ink">
+                Dosya gönderimi yapıldı
+                <span v-if="denetim.dosyaGonderildi && denetim.dosyaGonderimTarihi" class="text-ink-muted">({{ tarihGoster(denetim.dosyaGonderimTarihi) }})</span>
+              </span>
+              <input type="checkbox" class="h-5 w-5 accent-[#2b5c3d]" :disabled="!durumDuzenlenebilir"
+                :checked="!!denetim.dosyaGonderildi"
+                @change="guncelle({ dosyaGonderildi: ($event.target as HTMLInputElement).checked })" />
+            </label>
+            <label class="flex items-center justify-between gap-3">
+              <span class="text-xs font-medium text-ink">
+                Belgelendirme yapıldı
+                <span v-if="denetim.belgelendirmeYapildi && denetim.belgelendirmeTarihi" class="text-ink-muted">({{ tarihGoster(denetim.belgelendirmeTarihi) }})</span>
+              </span>
+              <input type="checkbox" class="h-5 w-5 accent-[#2b5c3d]" :disabled="!durumDuzenlenebilir"
+                :checked="!!denetim.belgelendirmeYapildi"
+                @change="guncelle({ belgelendirmeYapildi: ($event.target as HTMLInputElement).checked })" />
+            </label>
           </section>
 
           <!-- Tarihler: değişiklik anında kaydedilir -->

@@ -49,6 +49,18 @@ export interface DenetimDenetciOzet {
   onayliKurumAdres?: string;
 }
 
+export type DenetimDurum = 'planlandi' | 'devam' | 'tamamlandi';
+
+export const DENETIM_DURUMLARI: { deger: DenetimDurum; etiket: string; sinif: string }[] = [
+  { deger: 'planlandi', etiket: 'Planlandı', sinif: 'bg-surface-900 text-ink-muted ring-white/10' },
+  { deger: 'devam', etiket: 'Devam Ediyor', sinif: 'bg-amber-500/10 text-amber-300 ring-amber-500/30' },
+  { deger: 'tamamlandi', etiket: 'Tamamlandı', sinif: 'bg-[#1c2a21] text-[#6fcf97] ring-white/10' },
+];
+
+export function denetimDurumu(d: { durum?: DenetimDurum }) {
+  return DENETIM_DURUMLARI.find((x) => x.deger === (d.durum ?? 'planlandi')) ?? DENETIM_DURUMLARI[0];
+}
+
 export interface Denetim {
   _id: string;
   firmaId: string | DenetimFirmaOzet | null;
@@ -64,6 +76,11 @@ export interface Denetim {
   ekProje?: BelgeSlot | null;
   abUygunlukBeyaniTarihi: string | null;
   sonKontrolTarihi: string | null;
+  durum?: DenetimDurum;
+  dosyaGonderildi?: boolean;
+  dosyaGonderimTarihi?: string | null;
+  belgelendirmeYapildi?: boolean;
+  belgelendirmeTarihi?: string | null;
   // Modul B detayı: tip projeleri (ZIP) + seçilen güvenlik aksamları
   tipProjeler?: BelgeSlot[];
   // Modul B: yazdırmaya eklenecek Certificate Annex formları ("800 kg 1.6 ms 1-1 askı")
@@ -94,6 +111,9 @@ export type DenetimGuncelleme = Partial<YeniDenetim> & {
   ekProje?: BelgeSlot | null;
   abUygunlukBeyaniTarihi?: string | null;
   sonKontrolTarihi?: string | null;
+  durum?: DenetimDurum;
+  dosyaGonderildi?: boolean;
+  belgelendirmeYapildi?: boolean;
   tipProjeler?: BelgeSlot[];
   certificateAnnexler?: string[];
   guvenlikAksamlari?: DenetimAksam[];

@@ -5,7 +5,7 @@ import { IonPage, IonContent, IonHeader, onIonViewWillEnter } from '@ionic/vue';
 import { computed, ref, watch } from 'vue';
 import {
   getDenetimler, createDenetim, deleteDenetim,
-  type Denetim, type DenetimFirmaOzet, type DenetimAsansorOzet,
+  type Denetim, type DenetimFirmaOzet, type DenetimAsansorOzet, DENETIM_DURUMLARI, denetimDurumu,
 } from '@/services/denetimService';
 import { getFirmalar, type Firma } from '@/services/firmaService';
 import { getAsansorler, type Asansor } from '@/services/asansorService';
@@ -70,9 +70,12 @@ const arama = ref('');
 const filtreModul = ref('');
 const tarihBas = ref('');
 const tarihSon = ref('');
-const filtreVar = computed(() => !!(arama.value.trim() || filtreModul.value || tarihBas.value || tarihSon.value));
+const filtreDurum = ref('');
+const filtreSurec = ref('');
+const filtreVar = computed(() => !!(arama.value.trim() || filtreModul.value || tarihBas.value || tarihSon.value || filtreDurum.value || filtreSurec.value));
 function filtreTemizle() {
   arama.value = ''; filtreModul.value = ''; tarihBas.value = ''; tarihSon.value = '';
+  filtreDurum.value = ''; filtreSurec.value = '';
 }
 // Denetim tarihi yerel gün olarak yyyy-MM-dd (liste gösterimiyle aynı gün)
 function yerelGun(iso: string) {
@@ -84,6 +87,11 @@ const gorunenler = computed(() => {
   const q = trKucuk(arama.value.trim());
   return denetimler.value.filter((d) => {
     if (filtreModul.value && d.modul !== filtreModul.value) return false;
+    if (filtreDurum.value && (d.durum ?? 'planlandi') !== filtreDurum.value) return false;
+    if (filtreSurec.value === 'dosya-yok' && d.dosyaGonderildi) return false;
+    if (filtreSurec.value === 'dosya-var' && !d.dosyaGonderildi) return false;
+    if (filtreSurec.value === 'belge-yok' && d.belgelendirmeYapildi) return false;
+    if (filtreSurec.value === 'belge-var' && !d.belgelendirmeYapildi) return false;
     const gun = yerelGun(d.denetimTarihi);
     if (tarihBas.value && gun < tarihBas.value) return false;
     if (tarihSon.value && gun > tarihSon.value) return false;
@@ -236,6 +244,21 @@ async function silOnayla() {
               <option v-for="m in MODULLER" :key="m" :value="m">{{ m }}</option>
             </select>
           </div>
+          <div class="flex gap-1.5">
+            <select v-model="filtreDurum" aria-label="Durum filtresi"
+              class="min-w-0 flex-1 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30">
+              <option value="">Tüm durumlar</option>
+              <option v-for="s in DENETIM_DURUMLARI" :key="s.deger" :value="s.deger">{{ s.etiket }}</option>
+            </select>
+            <select v-model="filtreSurec" aria-label="Süreç filtresi"
+              class="min-w-0 flex-1 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30">
+              <option value="">Dosya / belge: hepsi</option>
+              <option value="dosya-yok">Dosya gönderilmedi</option>
+              <option value="dosya-var">Dosya gönderildi</option>
+              <option value="belge-yok">Belgelendirme yapılmadı</option>
+              <option value="belge-var">Belgelendirme yapıldı</option>
+            </select>
+          </div>
           <div class="flex items-center gap-1.5">
             <input v-model="tarihBas" type="date" :max="tarihSon || undefined" aria-label="Başlangıç tarihi"
               class="min-w-0 flex-1 bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30" />
@@ -284,6 +307,11 @@ async function silOnayla() {
               </span>
               <span class="mt-1 block truncate text-[11px] text-ink-muted">{{ asansorOzeti(d) }}</span>
               <span class="mt-0.5 block text-[11px] text-ink-muted/80">{{ tarih(d.denetimTarihi) }}</span>
+              <span class="mt-1 flex flex-wrap gap-1">
+                <span class="px-1.5 py-0.5 text-[10px] font-semibold ring-1" :class="denetimDurumu(d).sinif">{{ denetimDurumu(d).etiket }}</span>
+                <span v-if="d.dosyaGonderildi" class="bg-[#1c2a21] px-1.5 py-0.5 text-[10px] font-semibold text-[#6fcf97] ring-1 ring-white/10">Dosya gönderildi</span>
+                <span v-if="d.belgelendirmeYapildi" class="bg-[#1c2a21] px-1.5 py-0.5 text-[10px] font-semibold text-[#6fcf97] ring-1 ring-white/10">Belgelendi</span>
+              </span>
             </button>
             <svg v-if="DETAYLI_MODULLER.includes(d.modul)" class="h-4 w-4 shrink-0 text-ink-muted/60"
               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

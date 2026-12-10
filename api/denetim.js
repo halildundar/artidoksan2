@@ -49,6 +49,12 @@ const denetimSchema = new mongoose.Schema(
     ekProje: { type: dosyaSlotSchema, default: null },
     abUygunlukBeyaniTarihi: { type: Date, default: null },
     sonKontrolTarihi: { type: Date, default: null },
+    // Süreç durumu
+    durum: { type: String, enum: ['planlandi', 'devam', 'tamamlandi'], default: 'planlandi' },
+    dosyaGonderildi: { type: Boolean, default: false },
+    dosyaGonderimTarihi: { type: Date, default: null },
+    belgelendirmeYapildi: { type: Boolean, default: false },
+    belgelendirmeTarihi: { type: Date, default: null },
     tipProjeler: { type: [dosyaSlotSchema], default: [] },
     // Modul B: yazdırmaya eklenecek Certificate Annex formları (etiket: "800 kg 1.6 ms 1-1 askı")
     certificateAnnexler: { type: [String], default: [] },
@@ -145,7 +151,20 @@ router.put('/:id', async (req, res) => {
       firmaId, asansorId, modul, denetimTarihi, denetciId, ceBelgeIdleri, teknikDosyaSeti, tuvFormsSeti, makineTipi,
       ekProje, abUygunlukBeyaniTarihi, sonKontrolTarihi,
       tipProjeler, certificateAnnexler, guvenlikAksamlari, montajSozlesmeleri, malzemeFaturalari, markaListesiDosyalari,
+      durum, dosyaGonderildi, belgelendirmeYapildi,
     } = req.body ?? {};
+    // Onay kutusu işaretlenince tarih otomatik (ilk işaretleme), kaldırılınca temizlenir
+    let dosyaGonderimTarihi;
+    let belgelendirmeTarihi;
+    if (dosyaGonderildi !== undefined || belgelendirmeYapildi !== undefined) {
+      const mevcut = await Denetim.findById(req.params.id).select('dosyaGonderimTarihi belgelendirmeTarihi');
+      if (dosyaGonderildi !== undefined) {
+        dosyaGonderimTarihi = dosyaGonderildi ? (mevcut?.dosyaGonderimTarihi ?? new Date()) : null;
+      }
+      if (belgelendirmeYapildi !== undefined) {
+        belgelendirmeTarihi = belgelendirmeYapildi ? (mevcut?.belgelendirmeTarihi ?? new Date()) : null;
+      }
+    }
     // undefined alanlar Mongoose tarafından ayıklanır — kısmi PUT
     // (denetçi/danışman kullanıcı denetçi atamasını değiştiremez)
     const atamaDegisebilir = !req.kullanici || req.kullanici.rol === 'admin';
@@ -155,6 +174,7 @@ router.put('/:id', async (req, res) => {
         firmaId, asansorId, modul, denetimTarihi, denetciId: atamaDegisebilir ? denetciId : undefined, ceBelgeIdleri, teknikDosyaSeti, tuvFormsSeti, makineTipi,
         ekProje, abUygunlukBeyaniTarihi, sonKontrolTarihi,
         tipProjeler, certificateAnnexler, guvenlikAksamlari, montajSozlesmeleri, malzemeFaturalari, markaListesiDosyalari,
+        durum, dosyaGonderildi, dosyaGonderimTarihi, belgelendirmeYapildi, belgelendirmeTarihi,
       },
       { new: true, runValidators: true }
     ).populate(POPULATE);
