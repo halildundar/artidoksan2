@@ -177,21 +177,22 @@ const bolumler = [
 
         <!-- Adet kadar Marka / Tip / Seri No satırı + tipe göre belge görüntüleme -->
         <div v-for="(satir, i) in bolum.model.value.satirlar" :key="i"
-          class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] items-end gap-1.5">
+          class="grid grid-cols-2 items-end gap-1.5 border-b border-white/5 pb-2 last:border-b-0">
           <label class="block min-w-0 space-y-0.5">
-            <span v-if="i === 0" class="block truncate text-xs font-medium text-ink-muted">Marka</span>
+            <span class="block truncate text-xs font-medium text-ink-muted">Marka</span>
             <AramaliSelect :model-value="satir.marka" placeholder="Seçiniz"
               :options="markalar().map((m) => ({ label: markaEtiketi(props.tamponBelgeleri, m), value: m }))"
               @update:model-value="satir.marka = ($event as string | null) || null; satir.tip = null" />
           </label>
           <label class="block min-w-0 space-y-0.5">
-            <span v-if="i === 0" class="block truncate text-xs font-medium text-ink-muted">Tip</span>
+            <span class="block truncate text-xs font-medium text-ink-muted">Tip</span>
             <AramaliSelect :model-value="satir.tip" placeholder="Tip seçiniz" :disabled="!satir.marka"
               :options="markaTipleri(satir.marka).map((t) => ({ label: tipEtiketi(props.tamponBelgeleri, satir.marka, t), value: t }))"
               @update:model-value="satir.tip = ($event as string | null) || null" />
           </label>
-          <label class="block min-w-0 space-y-0.5">
-            <span v-if="i === 0" class="block truncate text-xs font-medium text-ink-muted">Seri No</span>
+          <div class="col-span-2 flex items-end gap-1.5">
+          <label class="block min-w-0 flex-1 space-y-0.5">
+            <span class="block truncate text-xs font-medium text-ink-muted">Seri No</span>
             <input v-model="satir.seriNo" type="text" placeholder="Seri no"
               class="w-full bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none placeholder:text-ink-muted/40 focus:ring-white/30" />
           </label>
@@ -205,6 +206,7 @@ const bolumler = [
               <circle cx="12" cy="12" r="3" />
             </svg>
           </button>
+          </div>
         </div>
         <p v-if="!bolum.model.value.satirlar.length" class="text-xs text-ink-muted">
           Adet girince satırlar burada oluşur.
