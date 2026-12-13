@@ -960,7 +960,12 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
       x = x.replace(/above-mentioned\s{2,}EU-Type/, 'above-mentioned EU-Type');
       return paragrafiDegistir(x, '357.27335/357.27335/IV-B/2026', '{ce_b_belge_nolari}');
     }
-    if (kalem?.kod?.startsWith('certificate-annex-')) return annexOzetParagrafYamasi(annexUcmNotu(yamali, asansor));
+    if (kalem?.kod?.startsWith('certificate-annex-')) {
+      // Annex: şablondaki Word sayfa kırılımları (boş şablonda hesaplanmış) sabitlenmez; içerik veriye göre
+      // doğal akar. Sabitlenince dolu tablolar taşıyıp neredeyse boş sayfalar bırakıyordu
+      const akan = icindekilerSayfaKirilimi(hucreIciKonumlariDuzelt(birlesikSatirlariTekle(bosDolguTablolariniKaldir(checklistYamasi(xml)))));
+      return gövdeBosParagraflariniTopla(annexOzetParagrafYamasi(annexUcmNotu(akan, asansor)));
+    }
     return yamali;
   },
 });
@@ -1040,6 +1045,47 @@ function bosDolguTablolariniKaldir(xml) {
       return t.slice(0, t.lastIndexOf(son)) + '</w:tbl>';
     }
   );
+}
+
+// Gövde düzeyindeki (tablo dışı) art arda boş paragraflar tek satıra indirilir, belge sonundaki
+// boş paragraflar atılır; sayfa başına/sonuna düşen çoklu boşluklar kalmaz. Şekil/alan/sayfa sonu
+// içeren paragraflara dokunulmaz.
+function gövdeBosParagraflariniTopla(xml) {
+  const bas = xml.indexOf('<w:body>');
+  const son = xml.lastIndexOf('<w:sectPr');
+  if (bas === -1 || son === -1) return xml;
+  const govde = xml.slice(bas + 8, son);
+  const parcalar = [];
+  let i = 0;
+  while (i < govde.length) {
+    if (govde.startsWith('<w:tbl>', i)) {
+      let d = 0; let j = i;
+      for (const m of govde.slice(i).matchAll(/<w:tbl>|<\/w:tbl>/g)) {
+        d += m[0] === '<w:tbl>' ? 1 : -1;
+        if (d === 0) { j = i + m.index + m[0].length; break; }
+      }
+      if (j === i) return xml;
+      parcalar.push({ t: 'tbl', s: govde.slice(i, j) }); i = j;
+    } else if (/^<w:p[ >]/.test(govde.slice(i, i + 5))) {
+      const j = govde.indexOf('</w:p>', i) + 6;
+      if (j < 6) return xml;
+      parcalar.push({ t: 'p', s: govde.slice(i, j) }); i = j;
+    } else {
+      const m = /<w:(tbl|p)[ >]/.exec(govde.slice(i + 1));
+      const j = m ? i + 1 + m.index : govde.length;
+      parcalar.push({ t: 'x', s: govde.slice(i, j) }); i = j;
+    }
+  }
+  const bos = (x) => x.t === 'p' && !/<w:t[ >]|<w:drawing|<w:pict|<w:br|<w:sectPr|<w:object|<w:fldChar|<w:instrText|AlternateContent/.test(x.s);
+  const sonuc = [];
+  for (let k = 0; k < parcalar.length; k++) {
+    if (bos(parcalar[k]) && sonuc.length && bos(sonuc[sonuc.length - 1])) continue;
+    sonuc.push(parcalar[k]);
+  }
+  while (sonuc.length && (bos(sonuc[sonuc.length - 1]) || sonuc[sonuc.length - 1].t === 'x')) sonuc.pop();
+  // Belge bir paragrafla bitmeli (sectPr öncesi tablo Word'de geçersiz)
+  if (sonuc.length && sonuc[sonuc.length - 1].t === 'tbl') sonuc.push({ t: 'p', s: '<w:p><w:pPr><w:spacing w:after="0" w:line="20" w:lineRule="exact"/></w:pPr></w:p>' });
+  return xml.slice(0, bas + 8) + sonuc.map((x) => x.s).join('') + xml.slice(son);
 }
 
 // Tablo dışındaki boş paragraflar (yalnız boşluk bırakan) 2 pt'ye indirilir: LibreOffice
