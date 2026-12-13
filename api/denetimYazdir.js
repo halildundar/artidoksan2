@@ -435,7 +435,9 @@ async function kalemVerisiTemel(veri, kalem, baglam) {
   // AB Uygunluk Beyanı: onaylı kurum adresindeki boş satırlar tek satıra indirilir (sayfa 1'de yer açar, imza-kaşe sığsın)
   if (kalem.kod === 'declaration') {
     const sik = (v) => String(v ?? '').replace(/(\r?\n\s*){2,}/g, '\n');
-    return { ...veri, ce_adres: sik(veri.ce_adres), ce_adres_b: sik(veri.ce_adres_b) };
+    // Tüm modüllerde ana (Modül E/G/B...) bloğunun Sertifika/Certificate alanı boş bırakılır (kullanıcı kararı).
+    // Modül E beyanındaki ayrı Modül B bloğu (ce_belge_no_b) etkilenmez
+    return { ...veri, ce_adres: sik(veri.ce_adres), ce_adres_b: sik(veri.ce_adres_b), ce_belge_no: '' };
   }
   if (kalem.kod === 'module-g-certificate') {
     return { ...veri, ...teknikVerisi(asansor, denetim, denetci), ...ornekTabloVerisi(asansor), 'kişi_sayisi': bos(asansor?.kisiSayisi) };
