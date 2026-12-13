@@ -9,7 +9,7 @@ const n = (v: number | null | undefined) => (v == null ? null : v);
 const s = (v: string | null | undefined) => v ?? '';
 const KONUM: Record<string, string> = { on: 'Ön', arka: 'Arka', sol: 'Sol', sag: 'Sağ' };
 const YON: Record<string, string> = { sag: 'Sağ', sol: 'Sol', merkezi: 'Merkezi' };
-const AGIRLIK_KONUM: Record<string, string> = { sag: 'Sağ', sol: 'Sol', arka: 'Arka', yan: 'Yan' };
+const AGIRLIK_KONUM: Record<string, string> = { sag: 'Sağ', sol: 'Sol', arka: 'Arka', yan: 'Yan', sol_arka: 'Sol Arka', sag_arka: 'Sağ Arka' };
 const REG_KONUM: Record<string, string> = { 'sol-on': 'Sol Ön', 'sol-arka': 'Sol Arka', 'sag-on': 'Sağ Ön', 'sag-arka': 'Sağ Arka' };
 const PANEL: Record<string, string> = { paslanmaz: 'Paslanmaz', cam: 'Cam' };
 const PALANGA_KONUM: Record<string, string> = { yok: 'Yok', 'kabin-ustu': 'Kabin Üstü', 'kabin-alti': 'Kabin Altı' };

@@ -27,10 +27,10 @@ const kuyuDerinlik = defineModel<Num>('kuyuDerinlik', { default: null });
 const kabinRayTipi = defineModel<string | null>('kabinRayTipi', { default: null });
 const karsiAgirlikRayTipi = defineModel<string | null>('karsiAgirlikRayTipi', { default: null });
 
-const arka = computed(() => props.agirlikKonumu === 'arka');
+const arka = computed(() => ['arka', 'sol_arka', 'sag_arka'].includes(props.agirlikKonumu ?? ''));
 const solda = computed(() => props.agirlikKonumu === 'sol');
 const konumSecili = computed(
-  () => props.agirlikKonumu === 'arka' || props.agirlikKonumu === 'sag' || props.agirlikKonumu === 'sol'
+  () => arka.value || props.agirlikKonumu === 'sag' || props.agirlikKonumu === 'sol'
 );
 
 // 1:1 askıda halat arası: arkada = RR, sağ/solda = RR + Kabin Ray Arası / 2.

@@ -750,7 +750,7 @@ async function kaydet() {
                 <span class="text-xs font-medium text-ink-muted">K. Ağırlık Konumu</span>
                 <select v-model="form.karsiAgirlikKonumu"
                   class="w-full bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30">
-                  <option v-for="o in [['arka', 'Arka'], ['sol', 'Sol'], ['sag', 'Sağ']]" :key="o[0]" :value="o[0]">{{ o[1] }}</option>
+                  <option v-for="o in [['arka', 'Arka'], ['sol', 'Sol'], ['sag', 'Sağ'], ['sol_arka', 'Sol Arka'], ['sag_arka', 'Sağ Arka']]" :key="o[0]" :value="o[0]">{{ o[1] }}</option>
                 </select>
               </label>
               <label class="block space-y-0.5">
@@ -795,7 +795,7 @@ async function kaydet() {
                 <input v-model.number="form.kabinRayDurakKapisiArasi" type="number"
                   class="w-full bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30" />
               </label>
-              <label v-if="form.karsiAgirlikKonumu === 'arka'" class="block space-y-0.5">
+              <label v-if="['arka', 'sol_arka', 'sag_arka'].includes(form.karsiAgirlikKonumu)" class="block space-y-0.5">
                 <span class="text-xs font-medium text-ink-muted">Kabin Rayı - K.A. Rayı (mm)</span>
                 <input v-model.number="form.kabinRayKarsiAgirlikRayArasi" type="number"
                   class="w-full bg-surface-900 px-2 py-1.5 text-xs text-ink ring-1 ring-white/10 outline-none focus:ring-white/30" />

@@ -36,6 +36,8 @@ export const AGIRLIK_KONUMU_SECENEKLERI: Secenek[] = [
   { value: 'arka', label: 'Arka' },
   { value: 'sag', label: 'Sağ' },
   { value: 'sol', label: 'Sol' },
+  { value: 'sol_arka', label: 'Sol Arka' },
+  { value: 'sag_arka', label: 'Sağ Arka' },
 ];
 
 export const GIRIS_TIPI_SECENEKLERI: Secenek[] = [

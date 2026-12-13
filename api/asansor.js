@@ -151,7 +151,7 @@ const asansorSchema = new mongoose.Schema(
     olusturanId: { type: mongoose.Schema.Types.ObjectId, ref: 'Kullanici', default: undefined, index: true },
     danismanIdler: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Danisman' }], default: [], index: true },
     regulatorKonumu: { type: String, enum: ['sol-on', 'sol-arka', 'sag-on', 'sag-arka'], default: 'sag-arka' },
-    karsiAgirlikKonumu: { type: String, enum: ['arka', 'sol', 'sag'], default: 'arka' },
+    karsiAgirlikKonumu: { type: String, enum: ['arka', 'sol', 'sag', 'sol_arka', 'sag_arka'], default: 'arka' },
     kabinPalangaKonumu: { type: String, enum: ['yok', 'kabin-ustu', 'kabin-alti'], default: 'yok' },
     kabinRayTipi: {
       type: String,
