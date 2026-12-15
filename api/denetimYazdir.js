@@ -935,7 +935,7 @@ const doldurmaSecenegi = ({ denetim, asansor }, kalem) => ({
     }
     if (kalem?.kod === 'technical-questionnaire') return anketXmlYamasi(yamali);
     if (kalem?.kod === 'contract') return contractModulYamasi(yamali, ceModulKodu(denetim.modul));
-    if (kalem?.kod === 'deviation-report') return uzunSatirlariEsnet(yamali);
+    if (kalem?.kod === 'deviation-report') return riskMaddeAlanlariniKucult(uzunSatirlariEsnet(yamali));
     if (kalem?.kod === 'application-form') return basvuruBosParagraflariniKaldir(yamali, 'I declare that:');
     // Sabit ürün açıklaması satırları etikete çevrilir (makine tipi seçimine göre doldurulur)
     if (kalem?.kod === 'module-b-certificate') {
@@ -1138,6 +1138,23 @@ function tablolariYeniSayfadaBaslat(xml, siralar) {
 // yüksek (içerik) satırları "en az" yüksekliğe çevrilir, böylece metne göre uzar
 function uzunSatirlariEsnet(xml) {
   return xml.replace(/<w:trHeight w:hRule="exact" w:val="(\d+)"\/>/g, (m, v) => (Number(v) >= 900 ? `<w:trHeight w:hRule="atLeast" w:val="${v}"/>` : m));
+}
+
+// Standarttan sapma raporu: risk maddesi alanları (standart maddeleri / onaylanan tasarım)
+// 8 pt (w:sz 16) yazılır; şablonda yalnız szCs vardı, boyut stil varsayılanından geliyordu
+function riskMaddeAlanlariniKucult(xml) {
+  return xml.replace(/<w:p[ >][\s\S]*?<\/w:p>/g, (p) => {
+    const duz = p.replace(/<[^>]+>/g, '');
+    if (!duz.includes('{risk_standart_maddeleri}') && !duz.includes('{risk_uygulama_maddeleri}')) return p;
+    const rpr = '<w:sz w:val="16"/><w:szCs w:val="16"/>';
+    // Mevcut boyutlar 16'ya çekilir; boyutu olmayan rPr'lara eklenir (paragraf işareti dahil)
+    p = p.replace(/<w:sz w:val="\d+"\/>/g, '<w:sz w:val="16"/>').replace(/<w:szCs w:val="\d+"\/>/g, '<w:szCs w:val="16"/>');
+    p = p.replace(/<w:rPr>((?:(?!<\/w:rPr>)[\s\S])*?)<\/w:rPr>/g, (m, ic) => {
+      const yeni = ic.includes('<w:sz ') ? ic : ic.replace(/(<w:szCs [^>]*\/>)/, '<w:sz w:val="16"/>$1');
+      return `<w:rPr>${yeni.includes('<w:sz ') ? yeni : yeni + rpr}</w:rPr>`;
+    });
+    return p;
+  });
 }
 
 function bosParagraflariKucult(xml) {
