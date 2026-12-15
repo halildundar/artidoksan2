@@ -1092,7 +1092,7 @@ function bolumAc(bolum: Bolum) {
     return;
   }
   if (bolum.key === 'kuyu-dip-alani') {
-    // Varsayılanlar: dip yüksekliği 1500 (minimum), boşluk 150, stroke 100;
+    // Varsayılanlar: dip yüksekliği 1500 (varsayılan), boşluk 150, stroke 100;
     // karşı ağırlık tamponu boşluk 100, stroke 100.
     kuyuDipYuksekligiL.value = a.kuyuDipYukseklik ?? 1500;
     // Varsayılanlar: kabin en alt noktası 1350, etek sacı taban mesafesi 350.

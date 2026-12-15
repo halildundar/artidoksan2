@@ -29,16 +29,7 @@ const durmaAlani = defineModel<string | null>('durmaAlani', { default: null });
 const karsiBosluk = defineModel<Num>('karsiBosluk', { default: null });
 const karsiStroke = defineModel<Num>('karsiStroke', { default: null });
 
-const MIN_DIP_YUKSEKLIK = 1500;
-
-// Geçersiz giriş (1500 altı) uygulanmaz — önceki değer korunur.
-const dipYuksekligiInput = computed<number | null>({
-  get: () => n(kuyuDipYuksekligi.value),
-  set: (deger) => {
-    if (typeof deger !== 'number' || Number.isNaN(deger) || deger < MIN_DIP_YUKSEKLIK) return;
-    kuyuDipYuksekligi.value = deger;
-  },
-});
+// Kuyu dip yüksekliği varsayılanı 1500 mm'dir (sayfa/sunucu doldurur); kullanıcı değiştirebilir.
 
 const durmaAlaniOptions = [
   { label: '50 x 70 x 100 cm', value: '50x70x100' },
@@ -278,9 +269,9 @@ const dipRiskVar = computed(() => kabinAltRiski.value || etekRiski.value || ivRi
           <span class="sema-popover__unit">mm</span>
         </div>
         <div v-if="aktifHotspot === 'dip'" class="sema-popover" :style="popoverStyle('dip')" @click.stop>
-          <input v-model.number="dipYuksekligiInput" type="number" :min="MIN_DIP_YUKSEKLIK"
+          <input v-model.number="kuyuDipYuksekligi" type="number"
             class="sema-popover__input" placeholder="mm" autofocus />
-          <span class="sema-popover__unit">mm (min {{ MIN_DIP_YUKSEKLIK }})</span>
+          <span class="sema-popover__unit">mm</span>
         </div>
         <div v-if="aktifHotspot === 'kabinAlt'" class="sema-popover" :style="popoverStyle('kabinAlt')" @click.stop>
           <input v-model.number="kabinEnAltNokta" type="number" class="sema-popover__input" placeholder="mm" autofocus />
