@@ -205,7 +205,7 @@ function geri() {
 }
 
 // SMM Güncelle: asansöre kopyalanmış SMM bilgileri havuzdaki güncel kayıttan yeniden alınır
-// (asansörde SMM seçili değilse firmanın SMM firması kullanılır)
+// Kaynak firmanın SMM firmasıdır (firmada değişince asansöre yansır); firmada yoksa asansörün kendi kaydı
 const smmGuncelleniyor = ref(false);
 const smmMesaj = ref('');
 async function smmGuncelle() {
@@ -214,11 +214,9 @@ async function smmGuncelle() {
   smmGuncelleniyor.value = true;
   smmMesaj.value = '';
   try {
-    let smmId = a.smmFirmaId;
-    if (!smmId) {
-      const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
-      smmId = firmaId ? (await getFirma(firmaId)).smmFirmaId : null;
-    }
+    const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
+    const firmaSmmId = firmaId ? (await getFirma(firmaId).catch(() => null))?.smmFirmaId ?? null : null;
+    const smmId = firmaSmmId || a.smmFirmaId;
     if (!smmId) { smmMesaj.value = 'Firmada/asansörde SMM firması seçilmemiş.'; return; }
     const s = (await getSmmFirmalari()).find((x) => x._id === smmId);
     if (!s) { smmMesaj.value = 'SMM firması havuzda bulunamadı.'; return; }
@@ -241,8 +239,10 @@ async function smmGuncelle() {
 const smmSatirlari = computed<[string, string][]>(() => {
   const a = asansor.value;
   if (!a) return [];
-  // Asansörde SMM firması seçilmişse onun kopyası, değilse firma kaydındaki SMM bilgileri
-  const k = (a.smmUnvan || a.smmKisaAd || a.smmFirmaId ? a : (firmaKaydi.value ?? a)) as Pick<Asansor,
+  // Önce firma kaydındaki (güncel) SMM bilgileri; firmada yoksa asansördeki kopya
+  const f = firmaKaydi.value;
+  const firmadaVar = !!(f && (f.smmUnvan || f.smmKisaAd || f.smmFirmaId));
+  const k = (firmadaVar ? f : a) as Pick<Asansor,
     'smmKisaAd' | 'smmUnvan' | 'smmAdres' | 'smmYil' | 'smmMakMuhAdSoyad' | 'smmMakMuhOdaSicilNo' | 'smmMakMuhTelefon'
     | 'smmElkMuhAdSoyad' | 'smmElkMuhOdaSicilNo' | 'smmElkMuhTelefon'>;
   const satir: [string, string | null | undefined][] = [
