@@ -31,7 +31,8 @@ export function useAsansorPdf() {
       const ad = `Asansor-${(a.seriNo || a.yapiRuhsatNo || 'Bilgileri').replace(/[\/:*?"<>|\s]+/g, '-')}.json`;
       const firmaId = typeof a.firmaId === 'object' && a.firmaId ? a.firmaId._id : (a.firmaId as string | null);
       const firma = firmaId ? await getFirma(firmaId).catch(() => null) : null;
-      const smmId = a.smmFirmaId || firma?.smmFirmaId || null;
+      // Firmanın güncel SMM firması önce gelir; asansördeki eski seçim yalnız firmada SMM yoksa kullanılır
+      const smmId = firma?.smmFirmaId || a.smmFirmaId || null;
       const havuz = smmId ? ((await getSmmFirmalari().catch(() => [])).find((x) => x._id === smmId) ?? null) : null;
       const icerik = JSON.stringify(asansorJson(a, firma, havuz), null, 2);
       const slot = await uploadDosya(new File([icerik], ad, { type: 'application/json' }));

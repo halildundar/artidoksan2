@@ -17,10 +17,10 @@ const FREN: Record<string, string> = { 'kabin-alti': 'Kabin Altı', 'kabin-ustu'
 const et = (h: Record<string, string>, v: string | null | undefined) => (v ? (h[v] ?? v) : '');
 
 export function asansorJson(a: Asansor, firma: Firma | null = null, havuz: SmmFirmasi | null = null) {
-  // SMM: önce havuzdaki güncel kayıt, yoksa asansördeki seçim anı kopyası, yoksa firmadaki kopya
+  // SMM: önce havuzdaki güncel kayıt, yoksa firmadaki kopya, en son asansördeki eski kopya
   const smm = (k: 'Unvan' | 'Adres' | 'MakMuhAdSoyad' | 'MakMuhOdaSicilNo' | 'ElkMuhAdSoyad' | 'ElkMuhOdaSicilNo') =>
     s((havuz as unknown as Record<string, string> | null)?.[k.charAt(0).toLowerCase() + k.slice(1)] ||
-      (a as unknown as Record<string, string>)[`smm${k}`] || (firma as unknown as Record<string, string> | null)?.[`smm${k}`]);
+      (firma as unknown as Record<string, string> | null)?.[`smm${k}`] || (a as unknown as Record<string, string>)[`smm${k}`]);
   const blok = a.agirlikBloklari ?? [];
   const blokAdet = blok.reduce((t, b) => t + (b.adet || 0), 0);
   const askiOrani = a.askiTipi ? Number(a.askiTipi.split(':')[0]) : null;
