@@ -698,11 +698,14 @@ const faturaSilinecek = ref<number | null>(null);
 const firmaKalibrasyon = ref<BelgeSlot[]>([]);
 
 // PDF/resim dışındakiler elenir (gizli inputların accept filtresiyle uyumlu)
+// Bazı Windows kurulumlarında PDF'in MIME türü boş gelir: uzantısına bakılıp tür düzeltilir
 function dosyalariSuz(input: HTMLInputElement) {
-  const files = Array.from(input.files ?? []).filter(
-    (f) => f.type === 'application/pdf' || f.type.startsWith('image/')
-  );
+  const tumu = Array.from(input.files ?? []);
+  const files = tumu
+    .map((f) => (!f.type && /\.pdf$/i.test(f.name) ? new File([f], f.name, { type: 'application/pdf' }) : f))
+    .filter((f) => f.type === 'application/pdf' || f.type.startsWith('image/'));
   input.value = '';
+  if (files.length < tumu.length) hata.value = 'Yalnız PDF veya resim dosyası yüklenebilir.';
   return files;
 }
 
@@ -989,8 +992,9 @@ async function ekProjeAc(slot: BelgeSlot) {
             <p v-if="!firmaCeler.length" class="text-[11px] text-ink-muted">
               Firmada kayıtlı CE belgesi yok. Firmalar &gt; CE Belgeleri bölümünden ekleyin.
             </p>
-            <button v-for="ce in firmaCeler" :key="ce._id" type="button" @click="ceToggle(ce._id)"
-              class="flex w-full items-center gap-2.5 bg-surface-900/60 p-2 text-left ring-1 ring-white/5">
+            <div v-for="ce in firmaCeler" :key="ce._id" class="flex items-stretch gap-1.5 bg-surface-900/60 ring-1 ring-white/5">
+            <button type="button" @click="ceToggle(ce._id)"
+              class="flex min-w-0 flex-1 items-center gap-2.5 p-2 text-left">
               <span class="grid h-5 w-5 shrink-0 place-items-center ring-1"
                 :class="ce._id && seciliCeIdleri.includes(ce._id) ? 'bg-[#2b5c3d] ring-white/20' : 'bg-surface-900 ring-white/15'">
                 <svg v-if="ce._id && seciliCeIdleri.includes(ce._id)" class="h-3.5 w-3.5 text-ink" viewBox="0 0 24 24"
@@ -1003,6 +1007,16 @@ async function ekProjeAc(slot: BelgeSlot) {
                 <span class="block truncate text-[11px] text-ink-muted">Belge No: {{ ce.belgeNo || '—' }}</span>
               </span>
             </button>
+            <!-- Belge dosyası (ör. Modül B sertifikası) görüntülenebilir -->
+            <button v-if="ce.dosya" type="button" @click="ekProjeAc(ce.dosya)" aria-label="Belgeyi görüntüle"
+              class="my-2 mr-2 grid w-8 shrink-0 place-items-center bg-[#2b5c3d] text-ink ring-1 ring-white/10 active:bg-[#346e4a]">
+              <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 8.24 7.26 5 12 5s8.58 3.24 9.94 6.65a1 1 0 0 1 0 .7C20.58 15.76 16.74 19 12 19s-8.58-3.24-9.94-6.65" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+            </div>
             <p v-if="firmaCeler.length && !seciliCeIdleri.length" class="text-[11px] text-ink-muted">
               Seçim yapılmazsa yazdırmada denetim modülüne uyan belgeler otomatik kullanılır.
             </p>
