@@ -1274,8 +1274,18 @@ watch(kuyuDipAcik, (acik, onceki) => {
     kuyuDipDurmaAlani: kuyuDipDurmaAlaniL.value,
     kuyuDipKarsiBosluk: sayi(kuyuDipKarsiBoslukL.value),
     kuyuDipKarsiStroke: sayi(kuyuDipKarsiStrokeL.value),
+    ...kuyuBoyuAlani(
+      sayi(kuyuDipYuksekligiL.value) ?? 1500,
+      asansor.value?.seyirMesafesi,
+      asansor.value?.sonKatYukseklik ?? asansor.value?.kuyuUstSonKat,
+    ),
   });
 });
+
+// Kuyu boyu = dip + seyir + son kat; üçü de belliyse güncelleme alanı döner
+function kuyuBoyuAlani(dip: number | null | undefined, seyir: number | null | undefined, sonKat: number | null | undefined) {
+  return dip != null && seyir != null && sonKat != null ? { kuyuBoyu: dip + seyir + sonKat } : {};
+}
 
 watch(duraklarAcik, (acik, onceki) => {
   if (acik || !onceki) return;
@@ -1351,6 +1361,13 @@ watch(kuyuUstAcik, (acik, onceki) => {
     kuyuUstKabinUstDurma: sayi(kabinUstDurmaL.value),
     kuyuUstSonKat: sayi(sonKatL.value),
     kuyuUstDurmaAlani: kuyuUstDurmaAlaniL.value,
+    // Son kat değişince kuyu boyunu da güncelle (sonKatYukseklik öncelikli olduğundan onu da eşitle)
+    ...(sayi(sonKatL.value) != null
+      ? {
+          sonKatYukseklik: sayi(sonKatL.value),
+          ...kuyuBoyuAlani(asansor.value?.kuyuDipYukseklik ?? 1500, asansor.value?.seyirMesafesi, sayi(sonKatL.value)),
+        }
+      : {}),
   });
 });
 
