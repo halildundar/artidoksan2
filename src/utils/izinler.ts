@@ -25,6 +25,8 @@ export const IZIN_MODULLERI: IzinModulu[] = [
   { kod: 'danismanlar', ad: 'Danışmanlar', grup: 'Ayarlar', okumaSerbest: true },
   { kod: 'smm-firmalari', ad: 'SMM Firmaları', grup: 'Ayarlar', okumaSerbest: true },
   { kod: 'risk-maddeleri', ad: 'Risk Madde Kataloğu', grup: 'Ayarlar', okumaSerbest: true },
+  // Ekle/Sil = dosya yükleme/silme; dosya erişimi dosya bazında Admin'ce verilir
+  { kod: 'kutuphane', ad: 'Kütüphane (dosya ekle/sil)', grup: 'Ayarlar', okumaSerbest: true },
 ];
 
 // Yeni kullanıcı varsayılanı: yalnız görüntüleme

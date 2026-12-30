@@ -20,6 +20,8 @@ export const MODULLER = [
   { kod: 'danismanlar', ad: 'Danışmanlar', grup: 'Ayarlar', okumaSerbest: true },
   { kod: 'smm-firmalari', ad: 'SMM Firmaları', grup: 'Ayarlar', okumaSerbest: true },
   { kod: 'risk-maddeleri', ad: 'Risk Madde Kataloğu', grup: 'Ayarlar', okumaSerbest: true },
+  // Kütüphane: Ekle/Sil = dosya yükleme/silme; dosya erişimi dosya bazında Admin'ce verilir (api/kutuphane.js)
+  { kod: 'kutuphane', ad: 'Kütüphane (dosya ekle/sil)', grup: 'Ayarlar', okumaSerbest: true },
 ];
 
 const modulBul = (kod) => MODULLER.find((m) => m.kod === kod);

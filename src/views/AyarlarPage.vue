@@ -185,6 +185,26 @@ function git(path: string) {
             <path d="m9 18 6-6-6-6" />
           </svg>
         </button>
+
+        <!-- Kütüphane: herkese görünür; dosyalar Admin'in verdiği izne göre listelenir -->
+        <button type="button" @click="git('/ayarlar/kutuphane')"
+          class="flex w-full items-center gap-3 bg-surface-800 p-3 text-left ring-1 ring-white/5 active:bg-[#1a2a20]">
+          <span class="grid h-10 w-10 shrink-0 place-items-center bg-[#1c2a21] ring-1 ring-white/10">
+            <!-- Kütüphane: raflı kitaplar -->
+            <svg class="h-5 w-5 text-ink-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m16 6 4 14" />
+              <path d="M12 6v14" />
+              <path d="M8 8v12" />
+              <path d="M4 4v16" />
+            </svg>
+          </span>
+          <span class="flex-1 text-sm font-semibold text-ink">Kütüphane</span>
+          <svg class="h-4 w-4 shrink-0 text-ink-muted/60" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="m9 18 6-6-6-6" />
+          </svg>
+        </button>
       </div>
     </ion-content>
   </ion-page>

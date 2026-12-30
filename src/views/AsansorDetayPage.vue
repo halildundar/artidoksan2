@@ -45,6 +45,8 @@ import KuyuDipAlaniModal from '@/components/sema/KuyuDipAlaniModal.vue';
 import KuyuUstAlaniModal from '@/components/sema/KuyuUstAlaniModal.vue';
 import MakineDairesiModal from '@/components/sema/MakineDairesiModal.vue';
 import RiskAnaliziModal from '@/components/sema/RiskAnaliziModal.vue';
+import RiskTalimatiLinkleri from '@/components/sema/RiskTalimatiLinkleri.vue';
+import { getKutuphane, type KutuphaneDosyasi } from '@/services/kutuphaneService';
 import SecilenRiskMaddeleri from '@/components/sema/SecilenRiskMaddeleri.vue';
 import type { RiskMaddesiSecim } from '@/services/riskMaddesiService';
 import {
@@ -1257,6 +1259,18 @@ watch(rayAcik, (acik, onceki) => {
   });
 });
 
+// Risk analiz talimatları (Kütüphane sistem dosyaları): erişim dosya izinlerine göre gelir
+const talimatlar = ref<Record<string, KutuphaneDosyasi>>({});
+async function talimatlariYukle() {
+  try {
+    const liste = await getKutuphane();
+    talimatlar.value = Object.fromEntries(liste.filter((d) => d.sistemKodu).map((d) => [d.sistemKodu as string, d]));
+  } catch {
+    talimatlar.value = {};
+  }
+}
+talimatlariYukle();
+
 watch(kuyuDipAcik, (acik, onceki) => {
   if (acik || !onceki) return;
   if (iptalEdildi.value) {
@@ -2106,6 +2120,7 @@ const onBilgi = computed(() => {
             </div>
 
             <!-- Kuyu dibi seçilen risk maddeleri (satırdan açılır/kapanır) -->
+            <RiskTalimatiLinkleri v-if="asansor.kuyuDibiRiskMaddeleri?.length" :dosya="talimatlar['risk-talimati-dip']" />
             <SecilenRiskMaddeleri
               v-if="acikRiskler['dip'] && asansor.kuyuDibiRiskMaddeleri?.length"
               class="mt-1.5" :maddeler="asansor.kuyuDibiRiskMaddeleri"
@@ -2138,6 +2153,7 @@ const onBilgi = computed(() => {
             </div>
 
             <!-- Kuyu üstü seçilen risk maddeleri (satırdan açılır/kapanır) -->
+            <RiskTalimatiLinkleri v-if="asansor.kuyuUstuRiskMaddeleri?.length" :dosya="talimatlar['risk-talimati-ust']" />
             <SecilenRiskMaddeleri
               v-if="acikRiskler['ust'] && asansor.kuyuUstuRiskMaddeleri?.length"
               class="mt-1.5" :maddeler="asansor.kuyuUstuRiskMaddeleri"
@@ -2170,6 +2186,7 @@ const onBilgi = computed(() => {
             </div>
 
             <!-- Makine dairesi seçilen risk maddeleri (satırdan açılır/kapanır) -->
+            <RiskTalimatiLinkleri v-if="asansor.makineDairesiRiskMaddeleri?.length" :dosya="talimatlar['risk-talimati-makine']" />
             <SecilenRiskMaddeleri
               v-if="acikRiskler['makine'] && asansor.makineDairesiRiskMaddeleri?.length"
               class="mt-1.5" :maddeler="asansor.makineDairesiRiskMaddeleri"
@@ -2199,6 +2216,7 @@ const onBilgi = computed(() => {
                 Risk Analizi
               </button>
             </div>
+            <RiskTalimatiLinkleri v-if="asansor.alcakKapiRiskMaddeleri?.length" :dosya="talimatlar['risk-talimati-kapi']" />
             <SecilenRiskMaddeleri
               v-if="acikRiskler['kapi'] && asansor.alcakKapiRiskMaddeleri?.length"
               class="mt-1.5" :maddeler="asansor.alcakKapiRiskMaddeleri"

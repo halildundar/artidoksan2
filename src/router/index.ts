@@ -164,6 +164,10 @@ const routes: Array<RouteRecordRaw> = [
       {
         path: 'ayarlar/smm-firmalari',
         component: () => import('@/views/SmmFirmalariPage.vue')
+      },
+      {
+        path: 'ayarlar/kutuphane',
+        component: () => import('@/views/KutuphanePage.vue')
       }
     ]
   }

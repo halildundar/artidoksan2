@@ -31,6 +31,7 @@ import archiver from 'archiver';
 import { PassThrough } from 'node:stream';
 import { buildObjectKey, putObject, createViewUrl, createDownloadUrl, getObjectBuffer, getObjectStream, putObjectStream } from './storage.js';
 import { kaydiVeDosyalariniSil } from './depoTemizlik.js';
+import kutuphaneRouter, { talimatlariTohumla } from './kutuphane.js';
 import kisaLinkRouter, { kisaIndirmeLinki } from './kisaLink.js';
 import { zipTemizliginiZamanla } from './zipTemizlik.js';
 
@@ -63,6 +64,7 @@ app.use('/api/denetciler', izinGerekli('denetciler'));
 app.use('/api/danismanlar', izinGerekli('danismanlar'));
 app.use('/api/smm-firmalari', izinGerekli('smm-firmalari'));
 app.use('/api/risk-maddeleri', izinGerekli('risk-maddeleri'));
+app.use('/api/kutuphane', izinGerekli('kutuphane'));
 
 // Tek bir yüklenmiş dosyanın kaydı (artidoksan1'deki belgeSlotSchema deseni)
 const belgeSlotSchema = new mongoose.Schema(
@@ -392,6 +394,7 @@ app.use('/api/denetimler', denetimRouter);
 app.use('/api/tesciller', yazdirRouter); // /:id/yazdir rotaları (önce eşleşmeli)
 app.use('/api/tesciller', tescilRouter);
 app.use('/api/smm-firmalari', smmFirmalariRouter);
+app.use('/api/kutuphane', kutuphaneRouter);
 
 // Dosya yükleme: multipart ile gelir, R2'ye yazılır, slot kaydı döner.
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 15 * 1024 * 1024 } });
@@ -404,7 +407,13 @@ const IZINLI_MIMELER = [
   'application/json',
 ];
 
-app.post('/api/upload', upload.single('dosya'), async (req, res) => {
+app.post('/api/upload', (req, res, next) => {
+  upload.single('dosya')(req, res, (err) => {
+    if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ message: 'Dosya çok büyük (en fazla 15 MB)' });
+    if (err) return res.status(400).json({ message: err.message });
+    next();
+  });
+}, async (req, res) => {
   try {
     const dosya = req.file;
     if (!dosya) return res.status(400).json({ message: 'Dosya gerekli' });
@@ -781,6 +790,9 @@ mongoose
     varsayilanlariTamamla()
       .then((n) => n && console.log(`${n} asansör kaydına varsayılan ölçüler yazıldı`))
       .catch((e) => console.error('Varsayılan ölçüler yazılamadı:', e.message));
+    talimatlariTohumla()
+      .then((n) => n && console.log(`${n} risk analiz talimatı kütüphaneye eklendi`))
+      .catch((e) => console.error('Risk analiz talimatları eklenemedi:', e.message));
     zipTemizliginiZamanla(); // 7 günden eski "Tümünü İndir" ZIP'lerini R2'den siler
     app.listen(PORT, () => console.log(`API hazır: http://localhost:${PORT}`));
   })
